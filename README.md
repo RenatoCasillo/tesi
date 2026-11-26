@@ -15,6 +15,12 @@ Chapter 4 · Thesis companion code
 
 </div>
 
+<div align="center">
+
+[Abstract](#abstract) · [Highlights](#highlights) · [How it works](#how-it-works) · [Modelling](#modelling-approach) · [Paths](#representative-paths) · [Getting started](#getting-started) · [Validation](#validation) · [Limitations](#limitations-and-next-steps)
+
+</div>
+
 ---
 
 ## Abstract
@@ -35,13 +41,11 @@ The graph is **conceptual and conditional**. It encodes *which transitions are p
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["build_full_graph.py<br/>graph + corrections"] -->|full_graph_data.json| B["analyze_full.py<br/>paths + minima"]
-    B -->|paths.json<br/>analysis_report.json| C["interactive_full.py<br/>HTML rendering"]
-    A -.->|optional --neo4j| D[("Neo4j")]
-    C --> E["attack_graph_full_interactive.html"]
-```
+<div align="center">
+
+![Pipeline: build, analyse, render](docs/pipeline.svg)
+
+</div>
 
 The graph is organised in five stages, drawn as horizontal bands in the visualization:
 
@@ -54,6 +58,21 @@ The graph is organised in five stages, drawn as horizontal bands in the visualiz
 | 4 | Objectives | `G1`–`G4` |
 
 Node kinds are colour-coded: entry (purple), state (blue), admission check (amber), terminal block (red), objective (green).
+
+### Glossary
+
+| Term | Meaning |
+|---|---|
+| **BYOVD** | *Bring Your Own Vulnerable Driver*: loading a legitimately signed but vulnerable driver to gain kernel primitives |
+| **DSE** | Driver Signature Enforcement |
+| **WDAC** | Windows Defender Application Control (here, its vulnerable-driver blocklist) |
+| **IOMMU** | Hardware memory protection against DMA attacks |
+| **HVCI** | Hypervisor-protected Code Integrity |
+| **PatchGuard** | Kernel Patch Protection |
+| **DKOM** | Direct Kernel Object Manipulation |
+| **ETW** | Event Tracing for Windows |
+| **PPL** | Protected Process Light |
+| **EDR** | Endpoint Detection and Response |
 
 ## Modelling approach
 
@@ -105,7 +124,7 @@ There are 1 468 feasible conditional simple paths from `S0` to `G1` and 2 044 to
 
 ## Getting started
 
-**Requirements:** Python 3.10 or newer (developed and tested on 3.14).
+**Requirements:** Python 3.10 or newer (developed and tested on 3.14). The three scripts run in order, as in the pipeline above.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate

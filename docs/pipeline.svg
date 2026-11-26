@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 370" role="img" aria-labelledby="t d">
+  <title id="t">Pipeline of the attack-graph model</title>
+  <desc id="d">build_full_graph.py writes full_graph_data.json for analyze_full.py, which writes paths.json and analysis_report.json for interactive_full.py, which renders attack_graph_full_interactive.html. An optional --neo4j branch writes to Neo4j.</desc>
+  <style>
+    .bg { fill:#0d1117; }
+    .box { fill:#161b22; stroke:#30363d; stroke-width:1.5; }
+    .t1 { font:600 15px ui-monospace,Menlo,Consolas,monospace; fill:#e6edf3; }
+    .t2 { font:13px system-ui,sans-serif; fill:#8b949e; }
+    .lbl { font:11px ui-monospace,Menlo,Consolas,monospace; fill:#8b949e; }
+    .edge { fill:none; stroke:#3b82f6; stroke-width:2; stroke-dasharray:6 6; animation:flow 1s linear infinite; }
+    .opt { stroke:#6b7280; }
+    .node { animation:pulse 4s ease-in-out infinite; }
+    .n2 { animation-delay:1s; } .n3 { animation-delay:2s; } .n4 { animation-delay:3s; }
+    .dot { fill:#60a5fa; }
+    .head { fill:#3b82f6; }
+    @keyframes flow { to { stroke-dashoffset:-12; } }
+    @keyframes pulse { 0%,100% { stroke:#30363d; } 12%,25% { stroke:#3b82f6; } }
+    @media (prefers-reduced-motion:reduce) { .edge,.node { animation:none; } .dot { display:none; } }
+  </style>
+  <rect class="bg" width="1400" height="370" rx="12"/>
+
+  <!-- edges -->
+  <path class="edge" d="M220 175 H250 V120 H388"/>
+  <path class="edge opt" d="M220 205 H250 V295 H388"/>
+  <path class="edge" d="M600 120 H748"/>
+  <path class="edge" d="M960 120 H1068"/>
+  <path class="head" d="M388 114 L398 120 L388 126Z"/>
+  <path class="head" style="fill:#6b7280" d="M388 289 L398 295 L388 301Z"/>
+  <path class="head" d="M748 114 L758 120 L748 126Z"/>
+  <path class="head" d="M1068 114 L1078 120 L1068 126Z"/>
+  <text class="lbl" x="320" y="108" text-anchor="middle">full_graph_data.json</text>
+  <text class="lbl" x="320" y="283" text-anchor="middle">optional --neo4j</text>
+  <text class="lbl" x="680" y="92" text-anchor="middle">paths.json</text>
+  <text class="lbl" x="680" y="108" text-anchor="middle">analysis_report.json</text>
+
+  <!-- travelling packets -->
+  <circle class="dot" r="4"><animateMotion dur="2s" repeatCount="indefinite" path="M220 175 H250 V120 H388"/></circle>
+  <circle class="dot" r="4"><animateMotion dur="2s" begin="0.7s" repeatCount="indefinite" path="M600 120 H748"/></circle>
+  <circle class="dot" r="4"><animateMotion dur="2s" begin="1.4s" repeatCount="indefinite" path="M960 120 H1068"/></circle>
+
+  <!-- nodes -->
+  <g class="node">
+    <rect class="box" x="20" y="145" width="200" height="90" rx="6"/>
+    <text class="t1" x="120" y="183" text-anchor="middle">build_full_graph.py</text>
+    <text class="t2" x="120" y="205" text-anchor="middle">graph + corrections</text>
+  </g>
+  <g class="node n2">
+    <rect class="box" x="400" y="75" width="200" height="90" rx="6"/>
+    <text class="t1" x="500" y="113" text-anchor="middle">analyze_full.py</text>
+    <text class="t2" x="500" y="135" text-anchor="middle">paths + minima</text>
+  </g>
+  <g class="node n3">
+    <rect class="box" x="760" y="75" width="200" height="90" rx="6"/>
+    <text class="t1" x="860" y="113" text-anchor="middle">interactive_full.py</text>
+    <text class="t2" x="860" y="135" text-anchor="middle">HTML rendering</text>
+  </g>
+  <g class="node n4">
+    <rect class="box" x="1080" y="75" width="300" height="90" rx="6"/>
+    <text class="t1" x="1230" y="125" text-anchor="middle" style="font-size:13px">attack_graph_full_interactive.html</text>
+  </g>
+  <g>
+    <path class="box" stroke-dasharray="5 4" d="M400 262 V326 A100 14 0 0 0 600 326 V262 A100 14 0 0 0 400 262Z"/>
+    <path class="box" fill="none" stroke-dasharray="5 4" d="M400 262 A100 14 0 0 0 600 262"/>
+    <text class="t1" x="500" y="305" text-anchor="middle">Neo4j</text>
+  </g>
+</svg>
