@@ -1,0 +1,39 @@
+<script type="text/javascript">
+(function installStageBands() {
+  var labels = __STAGE_LABELS__;
+  var tries = 0;
+  var timer = setInterval(function() {
+    tries++;
+    if (typeof network === 'undefined') {
+      if (tries > 100) clearInterval(timer);
+      return;
+    }
+    clearInterval(timer);
+    network.on('beforeDrawing', function(ctx) {
+      var grouped = {};
+      network.body.data.nodes.get().forEach(function(node) {
+        var stage = Number(node.stageIndex || 0);
+        if (!grouped[stage]) grouped[stage] = [];
+        grouped[stage].push(node.id);
+      });
+
+      Object.keys(grouped).sort(function(a, b) { return Number(a) - Number(b); })
+        .forEach(function(stage) {
+          var boxes = grouped[stage].map(function(id) { return network.getBoundingBox(id); });
+          if (!boxes.length) return;
+          var left = Math.min.apply(null, boxes.map(function(b) { return b.left; })) - 55;
+          var top = Math.min.apply(null, boxes.map(function(b) { return b.top; })) - 62;
+
+          ctx.save();
+          ctx.fillStyle = '#aeb8c4';
+          ctx.font = "600 24px 'Segoe UI', Arial, sans-serif";
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labels[stage] || ('Stage ' + stage), left + 22, top + 27);
+          ctx.restore();
+        });
+    });
+    network.redraw();
+  }, 100);
+})();
+</script>

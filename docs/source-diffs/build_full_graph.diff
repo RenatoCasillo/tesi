@@ -1,0 +1,837 @@
+--- original/build_full_graph.py
++++ corrected/build_full_graph.py
+@@ -1,104 +1,52 @@
+-"""build_full_graph.py — Costruzione e ingestion dell'Attack Graph (Ring 0 Windows).
+-
+-Questo script costruisce il grafo orientato e pesato G = (V, E, W) che modella
+-la compromissione del Ring 0 (kernel) su Windows, a supporto del Capitolo 4
+-della tesi, e lo CARICA DIRETTAMENTE su un database Neo4j locale.
+-
+-Modello:
+-    * V (nodi)  = stati del sistema o "gate" difensivi.
+-    * E (archi) = azioni dell'attaccante.
+-    * W (peso)  = costo per l'attaccante = 10 - CVSS.
+-                  Un CVSS alto => vulnerabilita' grave => peso basso => l'azione
+-                  e' "economica" per l'attaccante (percorso preferito).
+-
+---------------------------------------------------------------------------
+-TRANSIZIONE ARCHITETTURALE (refactoring):
+-    In precedenza lo script materializzava su disco alcuni file intermedi per
+-    Neo4j (due CSV + due script .cypher). Questa versione li ELIMINA del tutto:
+-    il grafo, una volta costruito in memoria e pesato (10 - CVSS), viene
+-    inserito nel database tramite il DRIVER UFFICIALE ``neo4j`` (session.run),
+-    con statement ``MERGE`` idempotenti (nessun duplicato) e parametri passati
+-    in blocco via ``UNWIND`` (una sola andata/ritorno per nodi e per archi).
+-    Inoltre il percorso ottimo (Dijkstra) non viene piu' scritto come query in
+-    un file di testo, ma marcato DIRETTAMENTE nel grafo con una relazione
+-    dedicata ``[:BEST_PATH]`` (piu' una proprieta' sui nodi/archi coinvolti),
+-    cosi' da poterlo isolare con un solo clic in Neo4j Bloom.
+-
+-Unico output su disco rimasto: ``output/full_graph_data.json`` — la
+-serializzazione del grafo, usata dagli altri due script del progetto
+-(``analyze_full.py`` e ``interactive_full.py``). Non e' un artefatto Neo4j.
+---------------------------------------------------------------------------
+-"""
++"""Build the Chapter 4 Windows attack graph from the original node and edge definitions.
++Preserve all original IDs and heuristic weights; apply documented feasibility corrections.
++Write output/full_graph_data.json. Optional Neo4j ingestion: --neo4j."""
+ 
+ from __future__ import annotations
+ 
+ import json
++import math
++from collections import deque
+ import os
+ from pathlib import Path
+ 
+ import networkx as nx
+ 
+-# Il driver ufficiale Neo4j e' importato in modo "morbido": se non e' installato
+-# lo script costruisce comunque il grafo e salva il JSON, limitandosi a segnalare
+-# come abilitare l'ingestion (``pip install neo4j``).
++# Neo4j is optional; JSON generation remains available without it.
+ try:
+     from neo4j import GraphDatabase
+     from neo4j.exceptions import DriverError, Neo4jError
+-except ImportError:  # pragma: no cover - dipendenza facoltativa a runtime
++except ImportError:  # pragma: no cover - optional runtime dependency
+     GraphDatabase = None
+     DriverError = Neo4jError = Exception  # type: ignore[assignment,misc]
+ 
+-# ---------------------------------------------------------------------------
+-# Percorso dell'unico output su disco (relativo a questo file: lo script gira
+-# su qualsiasi sistema operativo, indipendentemente dalla directory corrente).
+-# ---------------------------------------------------------------------------
++# Output paths are relative to this script.
+ PROJECT_ROOT = Path(__file__).resolve().parent
+ OUTPUT_DIR = PROJECT_ROOT / "output"
+ JSON_PATH = OUTPUT_DIR / "full_graph_data.json"
+ 
+-# ---------------------------------------------------------------------------
+-# Parametri di connessione a Neo4j.
+-#
+-# Predisposti come variabili (con default neo4j/password) e sovrascrivibili da
+-# variabili d'ambiente, cosi' da non incorporare credenziali nel codice:
+-#   NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD.
+-# ---------------------------------------------------------------------------
++# Neo4j connection settings can be overridden through environment variables.
+ NEO4J_URI = os.environ.get("NEO4J_URI", "neo4j://localhost:7687")
+ NEO4J_USER = os.environ.get("NEO4J_USER", "neo4j")
+ NEO4J_PASSWORD = os.environ.get("NEO4J_PASSWORD", "password")
+ 
+-# Obiettivo principale del modello: il percorso ottimo verso questo goal e'
+-# quello marcato come "migliore" ([:BEST_PATH]) nel database.
++# Main objective for Neo4j minimum-path highlighting.
+ SOURCE_ID = "S0"
+ MAIN_GOAL_ID = "G1"  # EDR Blinded
+ 
+ 
+-# ---------------------------------------------------------------------------
+-# Funzione di costo: peso dell'arco a partire dal punteggio CVSS.
+-# ---------------------------------------------------------------------------
++# Legacy input-score weight convention.
+ def attacker_cost(cvss: float) -> float:
+-    """Restituisce il peso dell'arco (costo per l'attaccante) dato il CVSS.
+-
+-    Formula: ``W = 10 - CVSS`` (arrotondata a 1 decimale). Deriva dalla
+-    letteratura AGGTA (Fu 2025) ed enterpriseLang (Xiong 2022).
+-    """
++    """Return the legacy heuristic weight, W = 10 - input score, rounded to one decimal.
++    This is not a measured time, probability or exploitability estimate."""
++    if isinstance(cvss, bool) or not isinstance(cvss, (float, int)) or not math.isfinite(cvss) or not 0 <= cvss <= 10:
++        raise ValueError("Input score must be a finite number between 0 and 10")
+     return round(10 - cvss, 1)
+ 
+ 
+-# ---------------------------------------------------------------------------
+-# DEFINIZIONE DEI NODI (V)
+-#
+-# Ogni nodo e' una tupla ``(id, attributi)``. Gli attributi sono:
+-#   label : etichetta descrittiva (multilinea con "\n"), in italiano.
+-#   stage : fase dell'attacco (0..4).
+-#   kind  : tipo di nodo -> "entry" | "state" | "fail" | "goal".
+-#   cvss  : punteggio CVSS come stringa ("" se non applicabile).
+-#   note  : annotazione tecnica (mostrata come tooltip nella visualizzazione).
+-#
+-# I nodi sono raggruppati per fase per facilitarne la lettura e la manutenzione.
+-# ---------------------------------------------------------------------------
++# Original node definitions: ID, label, stage, kind, input score and note.
+ NODES: list[tuple[str, dict]] = [
+-    # --- Stage 0: Initial Access (accesso iniziale) -----------------------
++    # Stage 0: Initial access.
+     ("S0",  {"label": "EXTERNAL\n(Outside Attacker)", "stage": 0, "kind": "entry", "cvss": "", "note": "Malicious email. Most common APT vector."}),
+     ("A0a", {"label": "Phishing/Spear-phishing\n[T1566]", "stage": 0, "kind": "state", "cvss": "", "note": "Malicious email. Most common APT vector."}),
+     ("A0b", {"label": "Exploit Public-Facing Application\n[T1190] CVE-2021-44228", "stage": 0, "kind": "state", "cvss": "9.8", "note": "Log4Shell. RCE from Internet. CVSS 9.8 NVD."}),
+@@ -106,13 +54,13 @@
+     ("A0d", {"label": "Supply Chain Compromise\n[T1195]", "stage": 0, "kind": "state", "cvss": "", "note": "Compromised software package/update."}),
+     ("N0",  {"label": "UserAccount.userRights\n(Ring 3 — foothold)", "stage": 0, "kind": "state", "cvss": "", "note": "System entry point."}),
+ 
+-    # --- Stage 1: token / privilege escalation alternativa ----------------
++    # Stage 1: Alternative account privilege transitions.
+     ("T1a", {"label": "Token Impersonation\n[T1134] SeDebugPrivilege", "stage": 1, "kind": "state", "cvss": "7.8", "note": "CVE-2021-1732 CVSS 7.8. SYSTEM token from privileged process."}),
+     ("T1b", {"label": "Potato Attack\n[T1134.001] SeImpersonate", "stage": 1, "kind": "state", "cvss": "7.0", "note": "PrintSpoofer, JuicyPotato. CVSS-equiv 7.0."}),
+     ("T1c", {"label": "AlwaysInstallElevated\n[T1548.002]", "stage": 1, "kind": "state", "cvss": "7.8", "note": "Misconfigured policy: MSI as SYSTEM. CVSS-equiv 7.8."}),
+     ("T1d", {"label": "Weak Service Permissions\n[T1574.010]", "stage": 1, "kind": "state", "cvss": "7.3", "note": "Service binary replacement. CVSS-equiv 7.3."}),
+ 
+-    # --- Stage 1: escalation diretta verso Ring 0 (14 vettori BYOVD) ------
++    # Stage 1: Original kernel-access vectors.
+     ("N1a", {"label": "BYOVD CVE-2019-16098\nMSI RTCore64.sys", "stage": 1, "kind": "state", "cvss": "7.8", "note": "CVSS 7.8 NVD. Arbitrary R/W kernel mem. BlackByte ransomware."}),
+     ("N1b", {"label": "BYOVD CVE-2021-21551\nDell DBUtil_2_3.sys", "stage": 1, "kind": "state", "cvss": "8.8", "note": "CVSS 8.8 NVD. 100M+ Dell devices. Lazarus APT 2021. CISA KEV."}),
+     ("N1c", {"label": "BYOVD CVE-2015-2291\nIntel IQVW64.sys", "stage": 1, "kind": "state", "cvss": "7.8", "note": "CVSS 7.8 NVD. CISA KEV. Scattered Spider 2022-2023."}),
+@@ -128,17 +76,17 @@
+     ("N1m", {"label": "Hypervisor Exploit\nRing -1 (0-day)", "stage": 1, "kind": "state", "cvss": "9.0", "note": "Estimated 9.0. Extremely rare. Higher privilege than Kernel itself."}),
+     ("N1n", {"label": "Physical DMA Attack\nThunderbolt/PCIe", "stage": 1, "kind": "state", "cvss": "6.8", "note": "Estimated 6.8. Physical access to machine required."}),
+ 
+-    # --- Stage 1: gate difensivi -----------------------------------------
++    # Stage 1: Defensive controls.
+     ("F_DSE",   {"label": "GATE: DSE\nDriver Signature Enforcement", "stage": 1, "kind": "fail", "cvss": "", "note": "MS signature verification. Blocks unsigned or blocklisted drivers."}),
+     ("F_WDAC",  {"label": "GATE: WDAC/Blocklist MS\nDriver vulnerability blocklist", "stage": 1, "kind": "fail", "cvss": "", "note": "Microsoft blocklist: 300+ known BYOVD drivers blocked."}),
+     ("F_IOMMU", {"label": "GATE: IOMMU\nKernel DMA Protection", "stage": 1, "kind": "fail", "cvss": "", "note": "Blocks DMA via PCIe/Thunderbolt if VBS is enabled."}),
+ 
+-    # --- Stage 2: Ring 0 raggiunto + gate HVCI/PatchGuard -----------------
++    # Stage 2: Kernel capability and defensive controls.
+     ("N2",     {"label": "Ring0.CodeExecution\n(Ring3 → Ring0)", "stage": 2, "kind": "state", "cvss": "", "note": "Privileged transition. Kernel mode reached."}),
+     ("F_HVCI", {"label": "GATE: HVCI\nHV-Protected Code Integrity", "stage": 2, "kind": "fail", "cvss": "", "note": "Blocks unsigned Kernel code even post-loading."}),
+     ("F_PG",   {"label": "GATE: PatchGuard\nKernel Patch Protection → BSOD", "stage": 2, "kind": "fail", "cvss": "", "note": "Verifies SSDT, IDT, GDT, LSTAR. Immediate BSOD if altered."}),
+ 
+-    # --- Stage 3: consolidamento ed evasione (12 tecniche) ----------------
++    # Stage 3: Consolidation and evasion.
+     ("N3a", {"label": "DKOM Process Hidden\n[T1014]", "stage": 3, "kind": "state", "cvss": "", "note": "Removal from ActiveProcessLinks. Invisible to Task Manager and user-mode EDR."}),
+     ("N3b", {"label": "SSDT Hooking\n[T1014]", "stage": 3, "kind": "state", "cvss": "", "note": "Syscall interception. PatchGuard risk on monitored structures."}),
+     ("N3c", {"label": "ETW Patching\nEtwEventWrite→RET [T1562.006]", "stage": 3, "kind": "state", "cvss": "", "note": "In-memory ETW patch. Blind telemetry. Not monitored by PatchGuard."}),
+@@ -153,7 +101,7 @@
+     ("N3l", {"label": "Registry Key Hiding\n[T1112]", "stage": 3, "kind": "state", "cvss": "", "note": "Hiding registry keys via Kernel HIVE structures."}),
+     ("F_EDR", {"label": "GATE: EDR Behavioural Detection", "stage": 3, "kind": "fail", "cvss": "", "note": "Behavioral detection before goal is reached."}),
+ 
+-    # --- Stage 4: obiettivi (goal multipli, concatenabili) ----------------
++    # Stage 4: The four original objectives.
+     ("G1", {"label": "EDR Blinded\n[MAIN GOAL]", "stage": 4, "kind": "goal", "cvss": "", "note": "Defensive telemetry completely disabled."}),
+     ("G2", {"label": "Credential Theft\n[GOAL]", "stage": 4, "kind": "goal", "cvss": "", "note": "NTLM hash, Kerberos tickets, cleartext credentials."}),
+     ("G3", {"label": "Total Persistence\n[GOAL]", "stage": 4, "kind": "goal", "cvss": "", "note": "Rootkit/bootkit: survives reboot and reinstallation."}),
+@@ -162,51 +110,37 @@
+ 
+ 
+ def build_graph() -> nx.DiGraph:
+-    """Costruisce e restituisce il grafo orientato pesato completo.
+-
+-    L'ordine e i pesi degli archi replicano esattamente lo script originale,
+-    cosi' che i risultati (Dijkstra, conteggi dei percorsi) restino identici.
+-    """
++    """Build the original weighted graph, then apply the documented semantic corrections."""
+     graph = nx.DiGraph()
+ 
+-    # -- Aggiunta dei nodi con i relativi attributi -----------------------
++    # Add the original nodes and attributes.
+     for node_id, attrs in NODES:
+         graph.add_node(node_id, **attrs)
+ 
+-    # -- Helper locale per aggiungere un arco pesato ----------------------
++    # Local helper for weighted edges.
+     def edge(src_id: str, dst_id: str, weight: float, source: str = "") -> None:
+-        """Aggiunge un arco ``src -> dst`` con peso (arrotondato) e provenienza.
+-
+-        Il campo ``source`` documenta l'origine del peso (es. CVE/CVSS NVD).
+-        """
++        """Add a weighted edge with its original weight provenance."""
+         graph.add_edge(src_id, dst_id, weight=round(weight, 1), source=source)
+ 
+-    # ================================================================
+-    # Stage 0 -> foothold (N0)
+-    # ================================================================
++    # Initial access to the original foothold.
+     edge("S0", "A0a", 4.0)
+     edge("S0", "A0b", attacker_cost(9.8), "CVE-2021-44228 CVSS 9.8")
+     edge("S0", "A0c", 3.5)
+     edge("S0", "A0d", 6.0)
+-    # Ogni vettore di accesso iniziale conduce al foothold Ring 3 (N0).
++    # Original initial-access edges; explicit initial privilege is applied below.
+     for access in ("A0a", "A0b", "A0c", "A0d"):
+         edge(access, "N0", 0.5)
+ 
+-    # ================================================================
+-    # Token / privilege escalation (Ring 3, non porta direttamente a Ring 0)
+-    # ================================================================
++    # Original token transitions; corrected privilege states are applied below.
+     edge("N0", "T1a", attacker_cost(7.8), "CVE-2021-1732 CVSS 7.8")
+     edge("N0", "T1b", attacker_cost(7.0))
+     edge("N0", "T1c", attacker_cost(7.8))
+     edge("N0", "T1d", attacker_cost(7.3))
+-    # Archi di ritorno verso N0 con peso quasi nullo: queste tecniche non
+-    # raggiungono Ring 0, ma riportano a N0 con privilegi piu' elevati.
++    # Edges.
+     for token in ("T1a", "T1b", "T1c", "T1d"):
+         edge(token, "N0", 0.1)
+ 
+-    # ================================================================
+-    # N0 -> 14 vettori di escalation verso Ring 0 (peso = 10 - CVSS)
+-    # ================================================================
++    # Original kernel-access entry edges; prerequisites are corrected below.
+     ring0_vectors = [
+         ("N1a", 7.8), ("N1b", 8.8), ("N1c", 7.8), ("N1d", 8.8),
+         ("N1e", 7.8), ("N1f", 7.8), ("N1g", 7.8), ("N1h", 6.5),
+@@ -216,22 +150,16 @@
+     for node_id, cvss in ring0_vectors:
+         edge("N0", node_id, attacker_cost(cvss))
+ 
+-    # ================================================================
+-    # Gate DSE (Driver Signature Enforcement)
+-    # ================================================================
++    # Signature admission check.
+     for node_id in ("N1a", "N1b", "N1c", "N1d", "N1e", "N1f", "N1g", "N1i"):
+         edge(node_id, "F_DSE", 0.5)
+-    edge("N1h", "F_DSE", 0.2)  # tool legittimo MS: gia' firmato, costo minore
+-
+-    # ================================================================
+-    # Gate WDAC (driver noti nella Microsoft blocklist)
+-    # ================================================================
++    edge("N1h", "F_DSE", 0.2)  # Legacy signed-tool edge weight
++
++    # Driver admission policy branches.
+     for node_id in ("N1a", "N1c", "N1d"):
+         edge(node_id, "F_WDAC", 0.3)
+ 
+-    # ================================================================
+-    # Superamento dei gate -> Ring 0 (N2) e percorsi alternativi
+-    # ================================================================
++    # Original control and alternate branches; blocked outcomes become terminal below.
+     edge("F_DSE", "N2", 1.0)
+     edge("F_WDAC", "N2", 3.0)
+     for node_id in ("N1j", "N1k"):
+@@ -241,16 +169,12 @@
+     edge("N1n", "F_IOMMU", 0.5)
+     edge("F_IOMMU", "N2", 3.0)
+ 
+-    # ================================================================
+-    # Gate HVCI (HV-Protected Code Integrity)
+-    # ================================================================
++    # Conditional HVCI block.
+     edge("N2", "F_HVCI", 0.5)
+     edge("F_HVCI", "N3b", 3.5)
+     edge("F_HVCI", "N3c", 3.5)
+ 
+-    # ================================================================
+-    # Ring 0 (N2) -> tecniche di consolidamento/evasione (Stage 3)
+-    # ================================================================
++    # Original consolidation edges; capability requirements are applied below.
+     stage3_techniques = [
+         ("N3a", 1.5), ("N3b", 1.5), ("N3c", 1.2), ("N3d", 1.8),
+         ("N3e", 2.0), ("N3f", 2.2), ("N3g", 1.8), ("N3h", 2.5),
+@@ -259,16 +183,12 @@
+     for node_id, weight in stage3_techniques:
+         edge("N2", node_id, weight)
+ 
+-    # ================================================================
+-    # Gate PatchGuard (BSOD) ed EDR (rilevamento comportamentale)
+-    # ================================================================
++    # Conditional PatchGuard interruption and EDR response.
+     edge("N3b", "F_PG", 0.4)
+     edge("N3d", "F_EDR", 0.4)
+     edge("N3e", "F_EDR", 0.5)
+ 
+-    # ================================================================
+-    # Stage 3 -> Obiettivi (Stage 4), con concatenamento fra goal
+-    # ================================================================
++    # Original objective edges and chained impact.
+     for node_id in ("N3c", "N3d", "N3f", "N3g", "N3e"):
+         edge(node_id, "G1", 0.5)
+     edge("N3j", "G2", 0.5)
+@@ -277,22 +197,20 @@
+     edge("N3i", "G3", 0.5)
+     edge("G1", "G4", 1.0)
+     edge("G2", "G4", 1.5)
+-    # Anche superando un gate difensivo si puo' raggiungere G1, ma a costo alto.
++    # Legacy continuations after a block are removed by apply_corrections.
+     edge("F_PG", "G1", 6.0)
+     edge("F_EDR", "G1", 5.0)
+ 
++    apply_corrections(graph)
++    validate_graph(graph)
+     return graph
+ 
+ 
+-# ---------------------------------------------------------------------------
+-# Serializzazione JSON (formato identico all'originale).
+-#
+-# E' l'unico file scritto su disco: lo consumano ``analyze_full.py`` e
+-# ``interactive_full.py``. Non e' un artefatto Neo4j (che ora vive solo nel DB).
+-# ---------------------------------------------------------------------------
++# JSON schema retained with additional model metadata.
+ def save_json(graph: nx.DiGraph, path: Path) -> None:
+-    """Serializza il grafo in JSON (nodi con attributi + lista di archi)."""
++    """Serialize nodes, edges and model metadata to JSON."""
+     payload = {
++        "metadata": dict(graph.graph),
+         "nodes": {n: dict(graph.nodes[n]) for n in graph.nodes},
+         "edges": [{"from": u, "to": v, **graph.edges[u, v]} for u, v in graph.edges],
+     }
+@@ -301,37 +219,24 @@
+         json.dump(payload, fh, indent=2, ensure_ascii=False)
+ 
+ 
+-# ===========================================================================
+-# INGESTION SU NEO4J (sostituisce l'export CSV/Cypher su file)
+-#
+-# Modello dati Neo4j (invariato, intuitivo da esplorare):
+-#   * Ogni nodo ha l'etichetta comune :AttackNode piu' un'etichetta specifica
+-#     per tipo: :Entry, :State, :Gate (gate difensivo), :Goal.
+-#   * Proprieta' dei nodi: id, name, stage, kind, cvss, note.
+-#   * Relazione unica :ATTACKS con proprieta' weight (costo) e source.
+-#
+-# Strategia: MERGE (idempotente, nessun duplicato anche a esecuzioni ripetute)
+-# + UNWIND (i nodi e gli archi viaggiano come UNA lista di parametri, per una
+-# sola query per collezione invece di una query per elemento).
+-# ===========================================================================
+-
+-# Mappatura kind del modello -> etichetta specifica Neo4j.
++# Optional Neo4j ingestion using the original AttackNode and ATTACKS schema.
++
++# Map node kinds to Neo4j labels.
+ KIND_TO_LABEL = {
+     "entry": "Entry",
+     "state": "State",
+     "fail": "Gate",
++    "check": "Check",
+     "goal": "Goal",
+ }
+ 
+-# Vincolo di unicita' sull'id (rende MERGE efficiente e garantisce l'assenza di
+-# nodi duplicati).
++# Unique node-ID constraint.
+ CONSTRAINT_QUERY = (
+     "CREATE CONSTRAINT attacknode_id IF NOT EXISTS "
+     "FOR (n:AttackNode) REQUIRE n.id IS UNIQUE"
+ )
+ 
+-# Ingestion nodi: una lista di dizionari passata come parametro $rows; MERGE
+-# sull'id evita i duplicati, SET aggiorna le proprieta'.
++# Merge node rows by ID and update their attributes.
+ NODE_MERGE_QUERY = """
+ UNWIND $rows AS row
+ MERGE (n:AttackNode {id: row.id})
+@@ -339,18 +244,19 @@
+     n.stage = row.stage,
+     n.kind  = row.kind,
+     n.cvss  = row.cvss,
+-    n.note  = row.note
++    n.note  = row.note,
++    n.model_metadata = row.model_metadata
+ """
+ 
+-# Ingestion archi: MATCH dei due estremi (gia' presenti) + MERGE della relazione
+-# :ATTACKS, con peso (costo 10-CVSS) e source come proprieta'.
++# Merge edges between existing graph nodes.
+ EDGE_MERGE_QUERY = """
+ UNWIND $rows AS row
+ MATCH (a:AttackNode {id: row.src})
+ MATCH (b:AttackNode {id: row.dst})
+ MERGE (a)-[r:ATTACKS]->(b)
+ SET r.weight = row.weight,
+-    r.source = row.source
++    r.source = row.source,
++    r.assumptions = row.assumptions
+ """
+ 
+ 
+@@ -358,7 +264,7 @@
+     def __init__(self, uri: str, user: str, password: str) -> None:
+         if GraphDatabase is None:
+             raise RuntimeError(
+-                "Il driver 'neo4j' non e' installato. Esegui: pip install neo4j"
++                "The neo4j driver is not installed. Run: pip install neo4j"
+             )
+         self._driver = GraphDatabase.driver(uri, auth=(user, password))
+ 
+@@ -369,31 +275,27 @@
+         self.close()
+ 
+     def close(self) -> None:
+-        """Chiude il driver e rilascia le connessioni."""
++        """Close the database driver."""
+         if self._driver is not None:
+             self._driver.close()
+ 
+     def verify_connectivity(self) -> None:
+-        """Verifica che il database sia raggiungibile e le credenziali valide."""
++        """Check database connectivity and credentials."""
+         self._driver.verify_connectivity()
+ 
+     def run(self, query: str, parameters: dict | None = None) -> list[dict]:
+-        """Esegue una query Cypher in una sessione e ne restituisce i record.
+-
+-        I parametri sono passati separatamente (query parametrica), come da best
+-        practice del driver: evita l'iniezione e consente il riuso del piano.
+-        """
++        """Run a parameterized Cypher query and return its records."""
+         with self._driver.session() as session:
+             return session.run(query, parameters or {}).data()
+ 
+ 
+ def _clean(text: str) -> str:
+-    """Normalizza un'etichetta multilinea in testo su singola riga."""
++    """Normalize a multiline label to one line."""
+     return " ".join(text.replace("\n", " ").split())
+ 
+ 
+ def node_rows(graph: nx.DiGraph) -> list[dict]:
+-    """Prepara le righe-parametro dei nodi per l'UNWIND di ingestion."""
++    """Prepare node parameter rows for Neo4j UNWIND."""
+     rows = []
+     for node_id in graph.nodes:
+         attrs = graph.nodes[node_id]
+@@ -404,12 +306,13 @@
+             "kind": attrs.get("kind", "state"),
+             "cvss": attrs.get("cvss", ""),
+             "note": _clean(attrs.get("note", "")),
++            "model_metadata": json.dumps(attrs, ensure_ascii=False),
+         })
+     return rows
+ 
+ 
+ def edge_rows(graph: nx.DiGraph) -> list[dict]:
+-    """Prepara le righe-parametro degli archi per l'UNWIND di ingestion."""
++    """Prepare edge parameter rows for Neo4j UNWIND."""
+     rows = []
+     for u, v in graph.edges:
+         data = graph.edges[u, v]
+@@ -418,58 +321,49 @@
+             "dst": v,
+             "weight": float(data.get("weight", 1)),
+             "source": data.get("source", ""),
++            "assumptions": json.dumps(data.get("requires", {}), ensure_ascii=False),
+         })
+     return rows
+ 
+ 
+ def ingest_graph(conn: Neo4jConnection, graph: nx.DiGraph) -> None:
+-    """Crea (o aggiorna) nodi e archi del grafo direttamente su Neo4j.
+-
+-    Sostituisce integralmente la vecchia esportazione su CSV/Cypher: i dati sono
+-    inviati al database in due sole query parametriche (nodi, poi archi).
+-    """
+-    # 1) Vincolo di unicita' sull'id (idempotente).
++    """Synchronize this graph with Neo4j using parameterized queries."""
++    # Create the node-ID constraint.
+     conn.run(CONSTRAINT_QUERY)
+ 
+-    # 2) Nodi: un'unica query con l'intera lista come parametro $rows.
++    # Merge the node rows.
+     conn.run(NODE_MERGE_QUERY, {"rows": node_rows(graph)})
+ 
+-    # 3) Etichetta specifica per tipo (Entry/State/Gate/Goal): una query leggera
+-    #    per ciascun 'kind'. L'etichetta e' un valore fisso e noto (non un input
+-    #    esterno), quindi puo' comparire nel testo della query in sicurezza.
++    conn.run("MATCH (n:AttackNode {id: 'F_DSE'}) REMOVE n:Gate")
++    # Assign the fixed type labels.
+     for kind, label in KIND_TO_LABEL.items():
+         conn.run(f"MATCH (n:AttackNode {{kind: $kind}}) SET n:{label}", {"kind": kind})
+ 
+-    # 4) Archi: un'unica query con l'intera lista come parametro $rows.
++    # Synchronize graph edges.
++    conn.run("""
++MATCH (a:AttackNode)-[r:ATTACKS]->(b:AttackNode)
++WHERE a.id IN $ids AND b.id IN $ids
++AND NOT any(row IN $rows WHERE row.src = a.id AND row.dst = b.id)
++DELETE r
++""", {"ids": list(graph), "rows": edge_rows(graph)})
+     conn.run(EDGE_MERGE_QUERY, {"rows": edge_rows(graph)})
+ 
+ 
+-# ===========================================================================
+-# PERCORSO MIGLIORE — marcatura diretta nel database (sostituisce il file
+-# .cypher di evidenziazione).
+-#
+-# Il percorso ottimo (Dijkstra, costo minimo = catena di azioni piu' economica
+-# per l'attaccante) verso l'obiettivo principale G1 viene calcolato in memoria e
+-# poi "flaggato" nel grafo Neo4j in due modi complementari, cosi' da isolarlo con
+-# un solo clic in Neo4j Bloom:
+-#   * una relazione dedicata [:BEST_PATH {rank, goal, total_cost}] fra i nodi
+-#     consecutivi del percorso (basta aggiungere BEST_PATH alla prospettiva);
+-#   * una proprieta' n.on_best_path = true sui nodi e r.best = true sugli archi
+-#     :ATTACKS coinvolti (per una regola di stile/colore in Bloom).
+-# ===========================================================================
+-
+-# Azzeramento di eventuali marcature precedenti: rende l'operazione ripetibile.
++# Mark the conditional minimum using BEST_PATH relationships and style flags.
++
++# Reset prior markings within this graph.
+ RESET_BEST_PATH_QUERY = """
+-MATCH ()-[bp:BEST_PATH]->() DELETE bp
++MATCH (a:AttackNode)-[bp:BEST_PATH]->(b:AttackNode)
++WHERE a.id IN $ids AND b.id IN $ids DELETE bp
+ """
+ RESET_BEST_FLAGS_QUERY = """
+-MATCH (n:AttackNode) REMOVE n.on_best_path
++MATCH (n:AttackNode) WHERE n.id IN $ids REMOVE n.on_best_path
+ WITH count(n) AS _
+-MATCH ()-[r:ATTACKS]->() REMOVE r.best
++MATCH (a:AttackNode)-[r:ATTACKS]->(b:AttackNode)
++WHERE a.id IN $ids AND b.id IN $ids REMOVE r.best
+ """
+ 
+-# Marcatura: per ogni coppia consecutiva del percorso crea la relazione
+-# [:BEST_PATH] e imposta i flag su nodi e arco :ATTACKS corrispondente.
++# Mark consecutive minimum-path steps.
+ FLAG_BEST_PATH_QUERY = """
+ UNWIND $steps AS step
+ MATCH (a:AttackNode {id: step.src})
+@@ -488,20 +382,19 @@
+     goal_id: str = MAIN_GOAL_ID,
+     source_id: str = SOURCE_ID,
+ ) -> tuple[list[str], float]:
+-    """Calcola il percorso ottimo (Dijkstra) e lo marca nel database.
+-
+-    Restituisce ``(sequenza_di_nodi, costo_totale)``. La marcatura e' idempotente:
+-    eventuali [:BEST_PATH] e flag precedenti vengono prima rimossi.
+-    """
+-    # Percorso a costo minimo e relativo costo totale (matematica invariata).
+-    best = nx.dijkstra_path(graph, source_id, goal_id, weight="weight")
+-    cost = round(nx.dijkstra_path_length(graph, source_id, goal_id, weight="weight"), 1)
+-
+-    # Reset delle marcature precedenti.
+-    conn.run(RESET_BEST_PATH_QUERY)
+-    conn.run(RESET_BEST_FLAGS_QUERY)
+-
+-    # Coppie consecutive (src, dst) con il loro ordine lungo il percorso.
++    """Compute a feasible conditional minimum and mark it in Neo4j."""
++    # Compute a feasible conditional minimum.
++    if source_id != "S0":
++        raise ValueError("The corrected state model starts at S0")
++    best, cost = best_path(graph, goal_id)
++    if best is None:
++        raise nx.NetworkXNoPath(f"No supported path to {goal_id}")
++
++    # Reset previous markings.
++    conn.run(RESET_BEST_PATH_QUERY, {"ids": list(graph)})
++    conn.run(RESET_BEST_FLAGS_QUERY, {"ids": list(graph)})
++
++    # Prepare consecutive steps with their path order.
+     steps = [
+         {"src": best[i], "dst": best[i + 1], "rank": i + 1}
+         for i in range(len(best) - 1)
+@@ -510,68 +403,232 @@
+     return best, cost
+ 
+ 
+-# ---------------------------------------------------------------------------
+-# Programma principale
+-# ---------------------------------------------------------------------------
++# Main program.
+ def print_summary(graph: nx.DiGraph) -> None:
+-    """Stampa il riepilogo dei risultati (parita' con lo script originale)."""
+-    print(f"Nodi: {graph.number_of_nodes()}, Archi: {graph.number_of_edges()}")
+-
+-    paths_g1 = list(nx.all_simple_paths(graph, "S0", "G1", cutoff=12))
+-    paths_g4 = list(nx.all_simple_paths(graph, "S0", "G4", cutoff=14))
+-    print(f"Percorsi S0->G1 (EDR Blinded): {len(paths_g1)}")
+-    print(f"Percorsi S0->G4 (Ransomware): {len(paths_g4)}")
+-
+-    best = nx.dijkstra_path(graph, "S0", "G1", weight="weight")
+-    cost = nx.dijkstra_path_length(graph, "S0", "G1", weight="weight")
+-    print(f"\nPercorso ottimo S0->G1, costo={cost:.1f}")
+-    for node_id in best:
+-        print(f"  -> {graph.nodes[node_id]['label'].replace(chr(10), ' ')}")
++    """Report conditional paths and the minimum supported path."""
++    print(f"Nodes: {graph.number_of_nodes()}, Edges: {graph.number_of_edges()}")
++    for goal in ("G1", "G4"):
++        print(f"Feasible conditional simple paths S0->{goal}: {count_valid_paths(graph, goal)}")
++    path, cost = best_path(graph, "G1")
++    if path is None:
++        print("No supported path to G1")
++        return
++    print(f"Minimum supported path to G1, heuristic cost={cost:.1f}")
++    print(" -> ".join(path))
++    print("Laboratory status: NOT_EXECUTED")
+ 
+ 
+ def main() -> None:
+-    """Costruisce il grafo, salva il JSON e lo carica direttamente su Neo4j."""
+-    # 1) Costruzione del grafo in memoria e calcolo dei pesi (10 - CVSS).
++    """Run the original three-script pipeline stage."""
++    # Build the graph using the original weight values.
+     graph = build_graph()
+ 
+-    # 2) Unico file su disco: la serializzazione JSON (glue per gli altri script).
++    # Save the graph for the other two scripts.
+     save_json(graph, JSON_PATH)
+ 
+-    # 3) Riepilogo numerico (verifica della parita' con l'originale).
++    # Print model results.
+     print_summary(graph)
+ 
+-    # 4) Ingestion diretta su Neo4j + marcatura del percorso migliore.
+-    #    Se il DB non e' raggiungibile (o il driver manca), il grafo e il JSON
+-    #    restano comunque validi: si segnala solo come abilitare l'ingestion.
++    # Optionally ingest into Neo4j; local outputs remain available on connection failure.
+     print(f"\nOutput JSON:  {JSON_PATH}")
+-    print(f"Neo4j URI:    {NEO4J_URI}  (utente: {NEO4J_USER})")
++    print(f"Neo4j URI:    {NEO4J_URI}  (user: {NEO4J_USER})")
++    if "--neo4j" not in __import__("sys").argv:
++        print("Neo4j ingestion available: python build_full_graph.py --neo4j")
++        return
+     try:
+         with Neo4jConnection(NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD) as conn:
+             conn.verify_connectivity()
+             ingest_graph(conn, graph)
+             best, cost = flag_best_path(conn, graph)
+             print(
+-                f"Ingestion completata: {graph.number_of_nodes()} nodi e "
+-                f"{graph.number_of_edges()} archi su Neo4j."
++                f"Ingestion completed: {graph.number_of_nodes()} nodes and "
++                f"{graph.number_of_edges()} edges in Neo4j."
+             )
+             print(
+-                f"Percorso migliore marcato [:BEST_PATH] verso {MAIN_GOAL_ID} "
+-                f"(costo {cost:.1f}, {len(best)} nodi):"
++                f"Minimum conditional path marked [:BEST_PATH] towards {MAIN_GOAL_ID} "
++                f"(cost {cost:.1f}, {len(best)} nodes):"
+             )
+             print("  " + " -> ".join(best))
+             print(
+-                "\nNeo4j Bloom: aggiungi la relazione BEST_PATH alla prospettiva "
+-                "per isolare il percorso ottimo con un clic.\n"
++                "\nNeo4j Bloom: add BEST_PATH to the perspective "
++                "to isolate the conditional minimum.\n"
+                 "Neo4j Browser: MATCH p = ()-[:BEST_PATH]->() RETURN p;"
+             )
+     except (DriverError, Neo4jError, RuntimeError, OSError) as exc:
+         print(
+-            "\n[AVVISO] Ingestion su Neo4j non riuscita: "
++            "\n[NOTICE] Neo4j ingestion failed: "
+             f"{type(exc).__name__}: {exc}\n"
+-            "Verifica che il database sia avviato su "
+-            f"{NEO4J_URI} e che le credenziali (NEO4J_USER / NEO4J_PASSWORD) "
+-            "siano corrette. Il grafo e il JSON sono stati comunque generati."
++            "Check that the database is running at "
++            f"{NEO4J_URI} and that credentials (NEO4J_USER / NEO4J_PASSWORD) "
++            "are correct. The graph and JSON have still been generated."
+         )
++
++
++# Internal feasibility checks preserve the original display graph and node IDs.
++GOALS=('G1','G2','G3','G4')
++
++def apply_corrections(graph):
++    graph.graph.update(revision='original_base_minimal_corrections',
++                       lab_status='NOT_EXECUTED',
++                       interpretation='Conditional conceptual graph; not one measured Windows configuration')
++    for id,attrs in graph.nodes(data=True):
++        attrs.update(scope='conceptual',requires_caps=[],provides_caps=[],pending_caps=[])
++        if attrs.get('cvss'):
++            attrs['score_provenance']='Legacy input retained; verification pending unless separately documented'
++    graph.nodes['N0']['label']='Standard-user foothold\n(Ring 3)'
++    graph.nodes['N0']['privilege']='user'
++    for id,priv,label in [('N0_ADMIN','admin','Elevated administrator\n(User-mode code)'),
++                          ('N0_SYSTEM','system','SYSTEM account\n(User-mode code)')]:
++        graph.add_node(id,label=label,stage=1,kind='state',cvss='',note='Account privilege is not kernel code execution.',
++                       privilege=priv,scope='conceptual',requires_caps=[],provides_caps=[],pending_caps=[])
++    for id in ['A0a','A0b','A0c','A0d']:
++        graph.edges[id,'N0']['requires']={'initial_privilege':'user'}
++        for destination,priv in [('N0_ADMIN','admin'),('N0_SYSTEM','system')]:
++            graph.add_edge(id,destination,weight=.5,source='Declared initial-access privilege; not a demonstrated escalation',requires={'initial_privilege':priv})
++    for token in ['T1a','T1b','T1c','T1d']:
++        graph.remove_edge(token,'N0')
++        graph.add_edge(token,'N0_SYSTEM',weight=.1,source='Privilege state retained')
++    graph.remove_edge('N0','T1a')
++    graph.add_edge('N0_ADMIN','T1a',weight=2.2,source='Legacy conventional weight; not CVE-2021-1732',requires={'debug_privilege_and_token_access':True})
++    graph.nodes['T1a']['cvss']=''
++    graph.nodes['T1a']['note']='Token manipulation requires the relevant privileges and accessible token. No unrelated CVE score is asserted.'
++    for token,key in [('T1b','impersonation_prerequisites_met'),('T1c','elevated_installer_policy_present'),('T1d','weak_service_permissions_present')]:
++        graph.edges['N0',token]['requires']={key:True}
++    for i in range(14):
++        id='N1'+chr(ord('a')+i)
++        old=dict(graph.edges['N0',id]);graph.remove_edge('N0',id)
++        sources=['N0'] if id in {'N1i','N1j','N1n'} else ['N0_ADMIN','N0_SYSTEM']
++        for source in sources:graph.add_edge(source,id,**old)
++    # PrintNightmare grants a SYSTEM account in this hypothesis, not a kernel primitive.
++    graph.remove_edge('N1j','N2')
++    graph.add_edge('N1j','N0_SYSTEM',weight=1.0,source='Conditional SYSTEM access, not direct kernel execution',requires={'print_spooler_vulnerability_and_prerequisites':True})
++    graph.nodes['N1j']['label']='PrintNightmare\nCVE-2021-34527 → SYSTEM'
++    # Retain N2, but specify the obtained primitive in path state rather than claim universal execution.
++    graph.nodes['N2']['label']='Kernel access capability\n(See path requirements)'
++    graph.nodes['N2']['note']='Read/write primitives, process termination and code execution are distinct capabilities.'
++    for id in ['N1a','N1b','N1c','N1d','N1e','N1f','N1g','N1i','N1n']:
++        graph.nodes[id]['pending_caps']=['kernel_read','kernel_write']
++    graph.nodes['N1h']['pending_caps']=['process_termination']
++    for id in ['N1k','N1l','N1m']:
++        graph.nodes[id]['pending_caps']=['kernel_read','kernel_write','kernel_execution']
++        graph.nodes[id]['scope']='hypothetical'
++    graph.nodes['N1i']['scope']='needs_specification'
++    graph.nodes['N1n']['scope']='physical_access'
++    graph.nodes['N1i']['note']='Generic preloaded OEM component retained; identify its version, device access and primitive before laboratory use. No vulnerability of a named anti-cheat is inferred.'
++    graph.nodes['N1m']['note']='Hypothetical hypervisor branch retained for the conceptual diagram; excluded from default minima.'
++    graph.nodes['N1l']['note']='Secure Boot bypass alone does not establish kernel execution; this branch assumes a compatible bootkit payload.'
++    graph.edges['N1l','N2']['requires']={'compatible_bootkit_payload_available':True,'secure_boot_bypass_supported':True}
++    graph.edges['N1k','N2']['requires']={'signing_and_kernel_payload_requirements_met':True}
++    graph.edges['N1m','N2']['requires']={'hypothetical_hypervisor_exploit_available':True}
++    # F_DSE is an evaluation point. The additional B_DSE node is the terminal rejection.
++    graph.nodes['F_DSE']['kind']='check'
++    graph.nodes['F_DSE']['note']='Admission check. Passing a signed driver is not disabling DSE.'
++    graph.add_node('B_DSE',label='DSE rejection\n[BLOCKED]',stage=1,kind='fail',cvss='',scope='conceptual',note='Terminal signature-admission rejection.',requires_caps=[],provides_caps=[],pending_caps=[])
++    graph.edges['F_DSE','N2']['requires']={'signature_admission_passed':True,'selected_driver_loading_allowed':True}
++    graph.add_edge('F_DSE','B_DSE',weight=.1,source='Declared rejection outcome',requires={'signature_admission_passed':False})
++    # No path may continue after an actual block, detection response or BSOD.
++    for terminal in ['F_WDAC','F_IOMMU','F_HVCI','F_PG','F_EDR']:
++        graph.remove_edges_from(list(graph.out_edges(terminal)))
++    for id in ['N1a','N1c','N1d']:
++        graph.edges[id,'F_WDAC']['requires']={'selected_driver_loading_allowed':False,'matching_enforced_driver_policy':True}
++    graph.edges['N1n','F_IOMMU']['requires']={'physical_access_available':True,'selected_dma_access_allowed':False}
++    graph.add_edge('N1n','N2',weight=3.0,source='Conditional physical branch; not part of the VM laboratory',requires={'physical_access_available':True,'selected_dma_access_allowed':True})
++    graph.edges['N2','F_HVCI']['requires']={'selected_kernel_operation_allowed':False,'hvci_blocks_selected_operation':True}
++    # A preloaded component is not a new loading request.
++    graph.remove_edge('N1i','F_DSE')
++    graph.add_edge('N1i','N2',weight=1.0,source='Preloaded component hypothesis',requires={'preloaded_component_available':True,'component_device_accessible':True,'component_primitive_supported':True})
++    write_nodes=['N3a','N3b','N3c','N3d','N3e','N3f','N3k','N3l']
++    for id in write_nodes:graph.nodes[id]['requires_caps']=['kernel_write']
++    graph.nodes['N3j']['requires_caps']=['kernel_read']
++    graph.nodes['N3g']['requires_any_caps']=['process_termination','kernel_write','kernel_execution']
++    graph.nodes['N3h']['requires_caps']=['kernel_execution']
++    graph.nodes['N3i']['requires_caps']=['kernel_execution']
++    for id in [f'N3{chr(ord("a")+i)}' for i in range(12)]:
++        graph.edges['N2',id]['requires']={'selected_kernel_operation_allowed':True,f'{id}_implementation_supported':True}
++    graph.edges['N3b','F_PG']['requires']={'patchguard_blocks_selected_modification':True}
++    for id in ['N3d','N3e']:
++        graph.edges[id,'F_EDR']['requires']={'edr_blocks_selected_action':True}
++    for id in ['N3c','N3d','N3f','N3g','N3e']:
++        graph.edges[id,'G1']['requires']={'edr_blocks_selected_action':False,'selected_telemetry_effect_observed_in_model':True}
++    graph.edges['N3j','G2']['requires']={'selected_credential_memory_accessible':True}
++    graph.edges['N3h','G3']['requires']={'persistence_payload_and_boot_conditions_met':True}
++    graph.edges['N3i','G3']['requires']={'bootkit_persistence_conditions_met':True}
++    graph.edges['G1','G4']['requires']={'subsequent_impact_action_available':True}
++    graph.edges['G2','G4']['requires']={'subsequent_impact_action_available':True}
++    graph.nodes['N3c']['label']='ETW Patching\n[T1562.006]'
++    graph.nodes['N3c']['note']='Kernel telemetry modification is an explicit hypothesis here. A user-mode EtwEventWrite patch does not prove this transition or complete EDR blindness.'
++    for id in ['N3a','N3g','N3j']:
++        graph.nodes[id]['note']='Specific effect and observability depend on the implementation, Windows build and defensive product; verify independently.'
++    graph.nodes['F_PG']['note']='Terminal interruption hypothesized for the selected protected modification; attribution and timing require dump evidence.'
++    graph.nodes['F_WDAC']['note']='Requires a matching policy in enforcement; driver name alone does not prove a match.'
++    graph.nodes['F_IOMMU']['note']='Requires relevant hardware, settings and a selected DMA operation; not inferred from VBS alone.'
++    graph.nodes['F_HVCI']['note']='Terminal hypothesis for an operation blocked by the measured HVCI configuration.'
++    graph.nodes['G1']['note']='Original objective label retained. Reaching it is a model prediction, not proof of complete loss of EDR visibility.'
++    graph.nodes['G3']['note']='Original objective label retained. Persistence scope must be defined; surviving reinstallation is not assumed.'
++    graph.nodes['G4']['note']='Conceptual impact goal, not an executed ransomware operation or proof of absent alerts.'
++    for u,v,a in graph.edges(data=True):
++        a.setdefault('requires',{})
++        a['metric_basis']='Legacy weight retained as a declared heuristic; not time, money or probability'
++        if not a.get('source'):a['source']='Original conventional weight'
++    graph.graph['legacy_ids_retained']=47
++    return graph
++
++def advance(graph,state,destination,edge,include_hypothetical):
++    """Check a transition and carry account/primitive/condition state forward."""
++    node,priv,caps,pending,conditions=state
++    if graph.nodes[node].get('kind')=='fail':return None
++    attrs=graph.nodes[destination]
++    if not include_hypothetical and attrs.get('scope') in {'hypothetical','needs_specification','physical_access'}:return None
++    requirements=dict(conditions)
++    for key,value in edge.get('requires',{}).items():
++        if key in requirements and requirements[key]!=value:return None
++        requirements[key]=value
++    capabilities=set(caps)
++    if not set(attrs.get('requires_caps',[]))<=capabilities:return None
++    if attrs.get('requires_any_caps') and not set(attrs['requires_any_caps'])&capabilities:return None
++    if destination=='N2':capabilities.update(pending)
++    next_pending=tuple(attrs.get('pending_caps',pending)) if destination!='N2' else ()
++    # Empty defaults do not erase an existing pending primitive at a gate.
++    if destination!='N2' and not attrs.get('pending_caps'):next_pending=pending
++    return(destination,attrs.get('privilege',priv),tuple(sorted(capabilities)),next_pending,tuple(sorted(requirements.items())))
++
++def starting_state():return('S0','none',(),(),())
++
++def inspect_path(graph,path,include_hypothetical=True):
++    if not isinstance(path,(list,tuple)) or len(path)<2 or path[0]!='S0' or any(not isinstance(n,str) or n not in graph for n in path):return None
++    if len(set(path))!=len(path):return None
++    state=starting_state()
++    for u,v in zip(path,path[1:]):
++        if not graph.has_edge(u,v):return None
++        state=advance(graph,state,v,graph.edges[u,v],include_hypothetical)
++        if state is None:return None
++    return state
++
++def best_path(graph,goal,include_hypothetical=False):
++    """Use Dijkstra on internal feasible-state copies, retaining display IDs."""
++    start=starting_state();expanded=nx.DiGraph();expanded.add_node(start);queue=deque([start]);seen={start}
++    while queue:
++        state=queue.popleft()
++        for destination,a in graph[state[0]].items():
++            next_state=advance(graph,state,destination,a,include_hypothetical)
++            if next_state is None:continue
++            expanded.add_edge(state,next_state,weight=a['weight'])
++            if next_state not in seen:seen.add(next_state);queue.append(next_state)
++    distances,paths=nx.single_source_dijkstra(expanded,start,weight='weight')
++    candidates=[s for s in distances if s[0]==goal]
++    if not candidates:return None,None
++    end=min(candidates,key=lambda s:distances[s])
++    return [s[0] for s in paths[end]],round(distances[end],1)
++
++def count_valid_paths(graph,goal,cutoff=None):
++    return sum(inspect_path(graph,path) is not None for path in nx.all_simple_paths(graph,'S0',goal,cutoff=cutoff))
++
++def validate_graph(graph):
++    for id,a in graph.nodes(data=True):
++        if a.get('kind')=='fail' and graph.out_degree(id):raise ValueError(f'Blocked outcome has outgoing edges: {id}')
++    for u,v,a in graph.edges(data=True):
++        w=a.get('weight')
++        if isinstance(w,bool) or not isinstance(w,(float,int)) or not math.isfinite(w) or w<0:raise ValueError(f'Invalid weight: {u} → {v}')
+ 
+ 
+ if __name__ == "__main__":

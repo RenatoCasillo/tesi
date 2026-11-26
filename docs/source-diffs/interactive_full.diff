@@ -1,0 +1,477 @@
+--- original/interactive_full.py
++++ corrected/interactive_full.py
+@@ -1,19 +1,5 @@
+-"""interactive_full.py — Visualizzazione interattiva dell'Attack Graph.
+-
+-Genera una pagina HTML autosufficiente (Pyvis / vis.js) che rappresenta il
+-grafo. Rispetto all'originale, aggiunge un PANNELLO INTERATTIVO che permette di
+-evidenziare SINGOLARMENTE ogni percorso: selezionando un percorso dall'elenco,
+-il grafo mette in risalto la relativa sequenza di nodi e archi e sfuma il resto.
+-
+-Input:
+-    * ``output/full_graph_data.json`` — il grafo (prodotto da build_full_graph).
+-    * ``output/paths.json``           — i percorsi da evidenziare (prodotto da
+-                                        analyze_full); se assente, il pannello
+-                                        non viene mostrato.
+-
+-Output:
+-    * ``output/attack_graph_full_interactive.html``
+-"""
++"""Render the graph with the original fixed stage layout and interactive controls.
++Read output/full_graph_data.json and output/paths.json; write a standalone HTML page."""
+ 
+ from __future__ import annotations
+ 
+@@ -25,42 +11,33 @@
+ 
+ from pyvis.network import Network
+ 
+-# ---------------------------------------------------------------------------
+-# Percorsi di input/output (relativi a questo file).
+-# ---------------------------------------------------------------------------
++# Input and output paths are relative to this script.
+ PROJECT_ROOT = Path(__file__).resolve().parent
+ OUTPUT_DIR = PROJECT_ROOT / "output"
+ JSON_PATH = OUTPUT_DIR / "full_graph_data.json"
+ PATHS_JSON_PATH = OUTPUT_DIR / "paths.json"
+ HTML_PATH = OUTPUT_DIR / "attack_graph_full_interactive.html"
+ 
+-# ---------------------------------------------------------------------------
+-# Stile grafico per tipo di nodo (colore, bordo, forma).
+-# ---------------------------------------------------------------------------
++# Original node colors and shapes; admission checks use amber.
+ KIND_STYLE = {
+     "entry": {"color": "#A91BCCB5", "border": "#6B09BB", "shape": "triangle"},
+     "state": {"color": "#2563EB", "border": "#1D4ED8", "shape": "box"},
+     "fail":  {"color": "#DC2626", "border": "#991B1B", "shape": "diamond"}, 
++    "check": {"color": "#B45309", "border": "#F59E0B", "shape": "diamond"},
+     "goal":  {"color": "#16A34A", "border": "#14532D", "shape": "box"}
+ }
+ 
+ 
+-# Etichette descrittive delle fasi (mostrate nei tooltip).
++# English stage labels.
+ STAGE_LABELS = {
+     0: "Stage 0: Initial Access",
+-    1: "Stage 1: Escalation → Ring0",
+-    2: "Stage 2: Ring0 + Gates",
+-    3: "Stage 3: Consolidamento",
+-    4: "Stage 4: Obiettivi",
++    1: "Stage 1: Privilege and Kernel Access",
++    2: "Stage 2: Kernel Capabilities and Controls",
++    3: "Stage 3: Consolidation",
++    4: "Stage 4: Objectives",
+ }
+ 
+-# Opzioni di layout di vis.js.
+-#
+-# Layout GERARCHICO orizzontale (sinistra -> destra): ogni nodo viene collocato
+-# nella colonna corrispondente alla sua fase (``level`` = ``stage``), cosi' il
+-# grafo si legge in ordine, per fasi, da sinistra (attaccante esterno) a destra
+-# (obiettivi). La fisica e' disattivata per un risultato stabile e ordinato:
+-# le colonne restano allineate e i nodi non "vagano".
++# Original fixed-position layout; physics remains disabled.
+ VIS_OPTIONS = """
+ var options = {
+   "nodes": {
+@@ -103,13 +80,13 @@
+ 
+ 
+ def load_data(path: Path) -> dict:
+-    """Carica il grafo serializzato in JSON."""
++    """Load graph data from JSON."""
+     with open(path, encoding="utf-8") as fh:
+         return json.load(fh)
+ 
+ 
+ def load_paths(path: Path) -> list[dict]:
+-    """Carica i percorsi da evidenziare; lista vuota se il file non esiste."""
++    """Load paths for highlighting; return an empty list if absent."""
+     if not path.exists():
+         return []
+     with open(path, encoding="utf-8") as fh:
+@@ -117,13 +94,13 @@
+ 
+ 
+ def build_network(data: dict) -> Network:
+-    """Costruisce l'oggetto Pyvis ``Network`` con nodi e archi stilizzati."""
++    """Build the Pyvis network using the original fixed layout."""
+     net = Network(
+         height="100vh", width="100%", directed=True,
+-        bgcolor="#0d1117", font_color="#e6edf3",
++        bgcolor="#0d1117", font_color="#e6edf3", cdn_resources="in_line",
+         heading=(
+             "<h2 id='mytitle' style='color:#000000;text-align:center'>"
+-            "Attack Graph - Compromissione Ring 0 di Windows</h2>"
++            "Attack Graph - Windows Kernel Attack Paths</h2>"
+             "<style>h2:not(#mytitle){display:none}</style>"
+         ),
+     )
+@@ -131,7 +108,7 @@
+ 
+     # -- Layout -----------------------------------------------------------
+     # Layout ottimizzato per una slide 16:9: flusso top-down, fasce larghe e
+-    # poco profonde. Le fasi affollate occupano al massimo due/tre righe.
++    # Crowded stages occupy two or three rows.
+     nodes_by_stage: dict[int, list[str]] = {}
+     for node_id, attrs in data["nodes"].items():
+         stage = int(float(attrs.get("stage", 0)))
+@@ -160,29 +137,34 @@
+ 
+         current_y += row_count * row_gap + stage_gap
+ 
+-    # -- Nodi -------------------------------------------------------------
++    # Lift the external attacker above the first stage row.
++    if "S0" in positions:
++        x, y = positions["S0"]
++        positions["S0"] = (x, y - 180)
++
++    # Nodes.
+     for node_id, attrs in data["nodes"].items():
+         kind = attrs.get("kind", "state")
+         cvss = attrs.get("cvss", "")
+         note = attrs.get("note", "")
+         stage = attrs.get("stage", 0)
+         raw_label = attrs["label"].replace("\\n", "\n")
+-        # Accapo uniforme: evita box troppo larghi e testi microscopici al fit.
++        # Wrap node labels consistently.
+         label = "\n".join(
+             wrapped
+             for line in raw_label.splitlines()
+             for wrapped in (textwrap.wrap(line, width=25) or [""])
+         )
+         style = KIND_STYLE.get(kind, KIND_STYLE["state"])
+-        # La dimensione riflette l'importanza gerarchica del nodo.
++        # Size reflects the original node type.
+         size = 40 if kind == "goal" else (35 if kind == "entry" else (22 if kind == "fail" else 28))
+ 
+-        # Tooltip HTML con etichetta, fase, CVSS e nota tecnica.
++        # Show stage, legacy score input and technical note.
+         title = f"{label}\n{STAGE_LABELS.get(int(float(stage)), '')}\n"
+         if cvss:
+-            title += f"CVSS: {cvss}\n"
++            title += f"Score: {cvss}\n"
+         if note:
+-            # Dividiamo la frase in parole e forziamo l'accapo ogni 50 caratteri
++            # Wrap notes for readable tooltips.
+             wrapped_note = textwrap.fill(note, width=50)
+             title += f"\n{wrapped_note}"
+ 
+@@ -197,13 +179,13 @@
+             shape=style["shape"], size=size,
+         )
+ 
+-    # -- Archi ------------------------------------------------------------
++    # Edges.
+     for edge in data["edges"]:
+         u, v = edge["from"], edge["to"]
+         weight = edge.get("weight", 1)
+         source = edge.get("source", "")
+         is_fail = data["nodes"][v].get("kind") == "fail"
+-        # Colore: rosso verso i gate, viola dagli entry, azzurro negli altri casi.
++        # Original edge color rules.
+         if is_fail:
+             color = "#ef4444"
+         elif data["nodes"][u].get("kind") == "entry":
+@@ -213,8 +195,8 @@
+ 
+         net.add_edge(
+             u, v, label=f"{weight:.1f}",
+-            title=(f"Peso: <b>{weight:.1f}</b><br><i>{source}</i>" if source else f"Peso: {weight:.1f}"),
+-            # Archi piu' spessi = peso minore = azione piu' economica.
++            title=f"Weight: {weight:.1f}\n{source}",
++            # Edges.
+             width=max(1.2, 3.5 - weight * 0.25),
+             color={"color": "#6B7280", "highlight": "#FBBF24", "opacity": 0.24}
+         )
+@@ -223,21 +205,15 @@
+ 
+ 
+ def build_highlight_panel(paths: list[dict]) -> str:
+-    """Genera l'HTML+JS del pannello di evidenziazione dei percorsi.
+-
+-    Il pannello elenca i percorsi; al clic, la funzione JS sfuma l'intero grafo
+-    e mette in risalto i nodi e gli archi del percorso selezionato, sfruttando
+-    ``network.body.data`` (i DataSet vivi di vis.js).
+-    """
++    """Build the original path panel and highlight controls."""
++    paths = [p for p in paths if re.fullmatch(r"PATH(?:10|[1-9])", p.get("id", ""))]
+     if not paths:
+         return ""
+ 
+-    # I percorsi vengono serializzati e incorporati nella pagina (autosufficiente).
+-    paths_json = json.dumps(paths, ensure_ascii=False)
+-
+-    # I dati dei percorsi vengono iniettati sostituendo il token segnaposto.
+-    # Si usa str.replace (non str.format) cosi' le graffe di CSS/JS restano
+-    # singole e non vanno raddoppiate.
++    # Embed path data in the standalone page.
++    paths_json = json.dumps(paths, ensure_ascii=False).replace("<", "\\u003c")
++
++    # Replace the path placeholder without interpreting CSS or JavaScript braces.
+     template = """
+ <div id="path-panel" style="
+      position:fixed; top:64px; right:16px; width:min(340px, calc(100vw - 32px));
+@@ -246,50 +222,46 @@
+      border-radius:10px; padding:12px; font-family:'Segoe UI',Arial,sans-serif;
+      font-size:13px; z-index:1000; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+-    <strong style="font-size:14px;">Evidenzia percorso</strong>
+-    <button onclick="togglePathPanel(this)" aria-label="Riduci pannello" title="Riduci pannello"
++    <strong style="font-size:14px;">Highlight a Path</strong>
++    <button onclick="togglePathPanel(this)" aria-label="Collapse panel" title="Collapse panel"
+       style="cursor:pointer;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:5px;padding:2px 8px;">−</button>
+   </div>
+   <div id="path-panel-content">
+-  <div style="font-size:11px; color:#8b949e; margin-bottom:8px;">
+-    Prima i percorsi riusciti (costo crescente), poi i falliti (costo crescente).
+-    Clicca per evidenziare.
+-  </div>
+   <button onclick="resetHighlight()" style="
+      width:100%; margin-bottom:8px; padding:6px; cursor:pointer;
+      background:#21262d; color:#e6edf3; border:1px solid #30363d; border-radius:6px;">
+-    Mostra tutto (reset)
++    Show All (Reset)
+   </button>
+   <div id="path-list"></div>
+   </div>
+ </div>
+ 
+ <div id="graph-toolbar">
+-  <button onclick="fitAll()" title="Mostra l'intero grafo">Centra tutto</button>
+-  <button onclick="readableView()" title="Ingrandisce il grafo mantenendo la navigazione libera">Vista leggibile</button>
+-  <button onclick="toggleCleanView(this)" title="Nasconde i controlli per uno screenshot pulito">Modalità screenshot</button>
+-  <button onclick="exportGraphPng()" title="Esporta il grafo completo nel formato ideale per PowerPoint">Esporta PNG 4K per PPT</button>
++  <button onclick="fitAll()" title="Show the entire graph">Fit All</button>
++  <button onclick="readableView()" title="Zoom while retaining free navigation">Readable View</button>
++  <button onclick="toggleCleanView(this)" title="Hide controls for a clean screenshot">Screenshot Mode</button>
++  <button onclick="exportGraphPng()" title="Export the complete graph for PowerPoint">Export 4K PNG</button>
+ </div>
+ 
+ <script type="text/javascript">
+   var PATHS = __PATHS_DATA__;
+ 
+-  // Ordina la lista: PRIMA i percorsi riusciti (costo crescente), POI quelli
+-  // falliti (anch'essi costo crescente). Ordinamento difensivo lato client,
+-  // cosi' l'elenco resta corretto a prescindere dall'ordine nel file JSON.
++  // Sort conditional goal paths first, then blocked paths, by cost.
++  // Keep the same order when loading path JSON.
++  // Client-side sorting preserves the panel order.
+   PATHS.sort(function(a, b) {
+-    var aFail = (a.status === 'FALLIMENTARE') ? 1 : 0;
+-    var bFail = (b.status === 'FALLIMENTARE') ? 1 : 0;
++    var aFail = (a.status === 'BLOCKED_MODEL') ? 1 : 0;
++    var bFail = (b.status === 'BLOCKED_MODEL') ? 1 : 0;
+     if (aFail !== bFail) return aFail - bFail;
+     var aCost = (a.cost === null || a.cost === undefined) ? Infinity : a.cost;
+     var bCost = (b.cost === null || b.cost === undefined) ? Infinity : b.cost;
+     return aCost - bCost;
+   });
+ 
+-  var originalNodes = null;   // stato originale dei nodi (per il reset)
+-  var originalEdges = null;   // stato originale degli archi (per il reset)
+-
+-  // Cattura lo stato iniziale di nodi e archi appena la rete e' pronta.
++  var originalNodes = null;   // original node state for resetting
++  var originalEdges = null;   // original edge state for resetting
++
++  // Capture the initial network state for reset.
+   function captureOriginals() {
+     if (originalNodes || typeof network === 'undefined') return;
+     originalNodes = {};
+@@ -299,7 +271,7 @@
+     originalEdges = network.body.data.edges.get();
+   }
+ 
+-  // Ripristina la visualizzazione completa (nessun percorso evidenziato).
++  // Restore the complete graph view.
+   function resetHighlight() {
+     captureOriginals();
+     var nodeUpdates = network.body.data.nodes.get().map(function(n) {
+@@ -336,7 +308,7 @@
+   function toggleCleanView(button) {
+     document.body.classList.toggle('clean-view');
+     var clean = document.body.classList.contains('clean-view');
+-    button.textContent = clean ? 'Mostra controlli' : 'Modalità screenshot';
++    button.textContent = clean ? 'Show Controls' : 'Screenshot Mode';
+     setTimeout(fitAll, 80);
+   }
+ 
+@@ -372,30 +344,30 @@
+     var collapsed = content.style.display === 'none';
+     content.style.display = collapsed ? 'block' : 'none';
+     button.textContent = collapsed ? '−' : '+';
+-    button.setAttribute('aria-label', collapsed ? 'Riduci pannello' : 'Espandi pannello');
+-  }
+-
+-  // Evidenzia il percorso i-esimo: nodi/archi in risalto, resto sfumato.
++    button.setAttribute('aria-label', collapsed ? 'Collapse panel' : 'Expand panel');
++  }
++
++  // Highlight the selected path and fade the remaining graph.
+   function highlightPath(index) {
+     captureOriginals();
+     var pathNodes = PATHS[index].nodes;
+     var nodeSet = {};
+     pathNodes.forEach(function(id) { nodeSet[id] = true; });
+ 
+-    // Coppie consecutive (arco orientato) appartenenti al percorso.
++    // Directed consecutive pairs belonging to the path.
+     var pairSet = {};
+     for (var i = 0; i < pathNodes.length - 1; i++) {
+       pairSet[pathNodes[i] + '->' + pathNodes[i + 1]] = true;
+     }
+ 
+-    // Nodi: quelli del percorso restano pieni ed evidenziati, gli altri sfumati.
++    // Highlight path nodes and fade other nodes.
+     var nodeUpdates = network.body.data.nodes.get().map(function(n) {
+       var on = nodeSet[n.id] === true;
+       return {id: n.id, opacity: on ? 1 : 0.12, borderWidth: on ? 5 : 1};
+     });
+     network.body.data.nodes.update(nodeUpdates);
+ 
+-    // Archi: quelli del percorso in oro e piu' spessi, gli altri quasi invisibili.
++    // Highlight path edges in gold and fade other edges.
+     var edgeUpdates = originalEdges.map(function(e) {
+       var on = pairSet[e.from + '->' + e.to] === true;
+       if (on) {
+@@ -405,40 +377,44 @@
+     });
+     network.body.data.edges.update(edgeUpdates);
+ 
+-    // Inquadra solo il percorso scelto: le etichette restano grandi e leggibili.
++    // Fit the selected path while retaining readable labels.
+     network.fit({
+       nodes: pathNodes,
+       animation: {duration: 500, easingFunction: 'easeInOutQuad'}
+     });
+ 
+-    // Aggiorna l'evidenziazione nell'elenco laterale.
++    // Update the side-panel selection.
+     document.querySelectorAll('.path-item').forEach(function(el, idx) {
+       el.style.background = (idx === index) ? '#1f6feb' : '#21262d';
+     });
+   }
+ 
+-  // Costruisce dinamicamente l'elenco cliccabile dei percorsi.
++  // Build the clickable path list.
+   function buildPathList() {
+     var container = document.getElementById('path-list');
+     if (!container) return;
++    var statusLabels = {
++      GOAL_REACHED_MODEL: 'Goal reached', BLOCKED_MODEL: 'Blocked',
++      UNRESOLVED_MODEL: 'Unspecified', HYPOTHETICAL_MODEL: 'Hypothetical'
++    };
+     PATHS.forEach(function(p, idx) {
+-      var costTxt = (p.cost === null || p.cost === undefined) ? 'n/d' : Number(p.cost).toFixed(1);
+-      var ok = (p.status === 'RIUSCITO');
++      var costTxt = (p.cost === null || p.cost === undefined) ? 'N/A' : Number(p.cost).toFixed(1);
++      var ok = (p.status === 'GOAL_REACHED_MODEL');
+       var item = document.createElement('div');
+       item.className = 'path-item';
+       item.style.cssText =
+         'cursor:pointer; padding:7px 8px; margin-bottom:5px; border-radius:6px;' +
+-        'background:#21262d; border-left:4px solid ' + (ok ? '#4ade80' : '#f87171') + ';';
++        'background:#21262d; border-left:4px solid ' + (ok ? '#4ade80' : (['UNRESOLVED_MODEL', 'HYPOTHETICAL_MODEL'].includes(p.status) ? '#fbbf24' : '#f87171')) + ';';
+       item.onclick = function() { highlightPath(idx); };
+       item.innerHTML =
+         '<div style="font-weight:600;">' + p.name + '</div>' +
+-        '<div style="font-size:11px; color:#8b949e;">Costo ' + costTxt +
+-        ' &middot; ' + p.status + '</div>';
++        '<div style="font-size:11px; color:#8b949e;">Cost ' + costTxt +
++        ' &middot; ' + (statusLabels[p.status] || p.status) + '</div>';
+       container.appendChild(item);
+     });
+   }
+ 
+-  // Avvio: attende che la rete vis.js sia disponibile, poi popola il pannello.
++  // Wait for the network, then populate the panel.
+   (function initPanel() {
+     var tries = 0;
+     var timer = setInterval(function() {
+@@ -447,7 +423,7 @@
+         clearInterval(timer);
+         captureOriginals();
+         buildPathList();
+-        // Il layout bilanciato ha un rapporto adatto alla vista completa.
++        // Fit the original layout on startup.
+         setTimeout(fitAll, 250);
+       } else if (tries > 100) {
+         clearInterval(timer);
+@@ -460,15 +436,12 @@
+ 
+ 
+ def write_html(net: Network, panel_html: str, path: Path) -> None:
+-    """Scrive l'HTML finale in UTF-8 con il pannello di evidenziazione iniettato.
+-
+-    Si usa ``generate_html()`` + scrittura manuale UTF-8 perche' il metodo
+-    ``save_graph()`` di Pyvis scrive in cp1252 e va in errore sugli accenti.
+-    """
++    """Write a standalone UTF-8 page with the original panel and stage bands."""
+     html = net.generate_html()
+-
+-    # Fasce di fase disegnate direttamente nel canvas: danno una gerarchia
+-    # visiva chiara e vengono incluse anche nel PNG esportato.
++    html = re.sub(r'<link[^>]+href="https?://[^>]+>', '', html)
++    html = re.sub(r'<script[^>]+src="https?://[^>]+>\s*</script>', '', html)
++
++    # Draw the original stage bands on the canvas, including exported PNGs.
+     stage_labels_json = json.dumps(STAGE_LABELS, ensure_ascii=False)
+     stage_bands_script = """
+ <script type="text/javascript">
+@@ -512,8 +485,7 @@
+ </script>
+ """.replace("__STAGE_LABELS__", stage_labels_json)
+ 
+-    # Il canvas occupa davvero la finestra. Il grafo resta navigabile senza
+-    # provocare scrollbar o elementi fuori pagina durante lo zoom.
++    # Fit the canvas to the window and retain zoom navigation.
+     responsive_css = """
+ <style>
+   html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#0d1117; }
+@@ -543,16 +515,15 @@
+ """
+     html = html.replace("</head>", responsive_css + "\n</head>")
+ 
+-    # Rende accessibile globalmente l'oggetto di rete vis.js, cosi' che il
+-    # pannello possa manipolarne nodi/archi (network.body.data).
++    # Expose the network for interactive path highlighting.
+     html = html.replace("return network;", "window.network = network; return network;")
+ 
+-    # Rimuove l'eventuale titolo <h1> duplicato generato da Pyvis.
++    # Remove the duplicated Pyvis title.
+     blocks = list(re.finditer(r"<center>\s*<h1>.*?</h1>\s*</center>", html, re.DOTALL))
+     if len(blocks) >= 2:
+         html = html[:blocks[1].start()] + html[blocks[1].end():]
+ 
+-    # Inietta il pannello interattivo appena prima della chiusura del body.
++    # Insert the original panel before the closing body tag.
+     if panel_html:
+         if "</body>" in html:
+             html = html.replace("</body>", panel_html + "\n</body>")
+@@ -570,19 +541,20 @@
+ 
+ 
+ def main() -> None:
+-    """Genera la visualizzazione HTML interattiva completa."""
++    """Run the original three-script pipeline stage."""
+     data = load_data(JSON_PATH)
+-    paths = load_paths(PATHS_JSON_PATH)
++    paths = [p for p in load_paths(PATHS_JSON_PATH)
++             if re.fullmatch(r"PATH(?:10|[1-9])", p.get("id", ""))]
+ 
+     net = build_network(data)
+     panel_html = build_highlight_panel(paths)
+     write_html(net, panel_html, HTML_PATH)
+ 
+-    print(f"HTML salvato: {HTML_PATH}")
++    print(f"HTML saved: {HTML_PATH}")
+     if paths:
+-        print(f"Pannello di evidenziazione: {len(paths)} percorsi caricati.")
++        print(f"Highlight panel: {len(paths)} paths loaded.")
+     else:
+-        print("Nessun paths.json trovato: esegui prima analyze_full.py per il pannello.")
++        print("No paths.json found: run analyze_full.py first.")
+ 
+ 
+ if __name__ == "__main__":

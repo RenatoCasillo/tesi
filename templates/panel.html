@@ -1,0 +1,216 @@
+<div id="path-panel" style="
+     position:fixed; top:64px; right:16px; width:min(340px, calc(100vw - 32px));
+     max-height:calc(100vh - 80px);
+     overflow-y:auto; background:#161b22; color:#e6edf3; border:1px solid #30363d;
+     border-radius:10px; padding:12px; font-family:'Segoe UI',Arial,sans-serif;
+     font-size:13px; z-index:1000; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+    <strong style="font-size:14px;">Highlight a Path</strong>
+    <button onclick="togglePathPanel(this)" aria-label="Collapse panel" title="Collapse panel"
+      style="cursor:pointer;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:5px;padding:2px 8px;">−</button>
+  </div>
+  <div id="path-panel-content">
+  <button onclick="resetHighlight()" style="
+     width:100%; margin-bottom:8px; padding:6px; cursor:pointer;
+     background:#21262d; color:#e6edf3; border:1px solid #30363d; border-radius:6px;">
+    Show All (Reset)
+  </button>
+  <div id="path-list"></div>
+  </div>
+</div>
+
+<div id="graph-toolbar">
+  <button onclick="fitAll()" title="Show the entire graph">Fit All</button>
+  <button onclick="readableView()" title="Zoom while retaining free navigation">Readable View</button>
+  <button onclick="toggleCleanView(this)" title="Hide controls for a clean screenshot">Screenshot Mode</button>
+  <button onclick="exportGraphPng()" title="Export the complete graph for PowerPoint">Export 4K PNG</button>
+</div>
+
+<script type="text/javascript">
+  var PATHS = __PATHS_DATA__;
+
+  // Sort conditional goal paths first, then blocked paths, by cost.
+  // Keep the same order when loading path JSON.
+  // Client-side sorting preserves the panel order.
+  PATHS.sort(function(a, b) {
+    var aFail = (a.status === 'BLOCKED_MODEL') ? 1 : 0;
+    var bFail = (b.status === 'BLOCKED_MODEL') ? 1 : 0;
+    if (aFail !== bFail) return aFail - bFail;
+    var aCost = (a.cost === null || a.cost === undefined) ? Infinity : a.cost;
+    var bCost = (b.cost === null || b.cost === undefined) ? Infinity : b.cost;
+    return aCost - bCost;
+  });
+
+  var originalNodes = null;   // original node state for resetting
+  var originalEdges = null;   // original edge state for resetting
+
+  // Capture the initial network state for reset.
+  function captureOriginals() {
+    if (originalNodes || typeof network === 'undefined') return;
+    originalNodes = {};
+    network.body.data.nodes.get().forEach(function(n) {
+      originalNodes[n.id] = {color: n.color, borderWidth: n.borderWidth, opacity: 1};
+    });
+    originalEdges = network.body.data.edges.get();
+  }
+
+  // Restore the complete graph view.
+  function resetHighlight() {
+    captureOriginals();
+    var nodeUpdates = network.body.data.nodes.get().map(function(n) {
+      return {id: n.id, opacity: 1, borderWidth: 2};
+    });
+    network.body.data.nodes.update(nodeUpdates);
+    var edgeUpdates = originalEdges.map(function(e) {
+      return {id: e.id, color: e.color, width: e.width, hidden: false};
+    });
+    network.body.data.edges.update(edgeUpdates);
+    document.querySelectorAll('.path-item').forEach(function(el) {
+      el.style.background = '#21262d';
+    });
+  }
+
+  function fitAll() {
+    if (typeof network === 'undefined') return;
+    network.fit({animation: {duration: 450, easingFunction: 'easeInOutQuad'}});
+  }
+
+  function readableView() {
+    if (typeof network === 'undefined') return;
+    var ids = network.body.data.nodes.getIds();
+    if (!ids.length) return;
+    var bounds = network.getBoundingBox(ids[0]);
+    network.moveTo({
+      position: {x: (bounds.left + bounds.right) / 2, y: bounds.top},
+      scale: 0.62,
+      offset: {x: 0, y: 120},
+      animation: {duration: 450, easingFunction: 'easeInOutQuad'}
+    });
+  }
+
+  function toggleCleanView(button) {
+    document.body.classList.toggle('clean-view');
+    var clean = document.body.classList.contains('clean-view');
+    button.textContent = clean ? 'Show Controls' : 'Screenshot Mode';
+    setTimeout(fitAll, 80);
+  }
+
+  function exportGraphPng() {
+    if (typeof network === 'undefined') return;
+    var container = document.getElementById('mynetwork');
+    var oldStyle = container.getAttribute('style') || '';
+    var oldPosition = network.getViewPosition();
+    var oldScale = network.getScale();
+    document.body.classList.add('exporting');
+    container.style.width = '3840px';
+    container.style.height = '2160px';
+    network.setSize('3840px', '2160px');
+    network.redraw();
+    network.fit({animation: false});
+    setTimeout(function() {
+      var canvas = container.querySelector('canvas');
+      var link = document.createElement('a');
+      link.download = 'attack_graph_4k.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      container.setAttribute('style', oldStyle);
+      network.setSize('100%', '100vh');
+      network.moveTo({position: oldPosition, scale: oldScale, animation: false});
+      document.body.classList.remove('exporting');
+      network.redraw();
+    }, 300);
+  }
+
+  function togglePathPanel(button) {
+    var content = document.getElementById('path-panel-content');
+    if (!content) return;
+    var collapsed = content.style.display === 'none';
+    content.style.display = collapsed ? 'block' : 'none';
+    button.textContent = collapsed ? '−' : '+';
+    button.setAttribute('aria-label', collapsed ? 'Collapse panel' : 'Expand panel');
+  }
+
+  // Highlight the selected path and fade the remaining graph.
+  function highlightPath(index) {
+    captureOriginals();
+    var pathNodes = PATHS[index].nodes;
+    var nodeSet = {};
+    pathNodes.forEach(function(id) { nodeSet[id] = true; });
+
+    // Directed consecutive pairs belonging to the path.
+    var pairSet = {};
+    for (var i = 0; i < pathNodes.length - 1; i++) {
+      pairSet[pathNodes[i] + '->' + pathNodes[i + 1]] = true;
+    }
+
+    // Highlight path nodes and fade other nodes.
+    var nodeUpdates = network.body.data.nodes.get().map(function(n) {
+      var on = nodeSet[n.id] === true;
+      return {id: n.id, opacity: on ? 1 : 0.12, borderWidth: on ? 5 : 1};
+    });
+    network.body.data.nodes.update(nodeUpdates);
+
+    // Highlight path edges in gold and fade other edges.
+    var edgeUpdates = originalEdges.map(function(e) {
+      var on = pairSet[e.from + '->' + e.to] === true;
+      if (on) {
+        return {id: e.id, color: {color: '#ffd700', highlight: '#ffd700'}, width: 5, hidden: false};
+      }
+      return {id: e.id, color: {color: 'rgba(120,120,120,0.10)'}, width: 0.5, hidden: false};
+    });
+    network.body.data.edges.update(edgeUpdates);
+
+    // Fit the selected path while retaining readable labels.
+    network.fit({
+      nodes: pathNodes,
+      animation: {duration: 500, easingFunction: 'easeInOutQuad'}
+    });
+
+    // Update the side-panel selection.
+    document.querySelectorAll('.path-item').forEach(function(el, idx) {
+      el.style.background = (idx === index) ? '#1f6feb' : '#21262d';
+    });
+  }
+
+  // Build the clickable path list.
+  function buildPathList() {
+    var container = document.getElementById('path-list');
+    if (!container) return;
+    var statusLabels = {
+      GOAL_REACHED_MODEL: 'Goal reached', BLOCKED_MODEL: 'Blocked',
+      UNRESOLVED_MODEL: 'Unspecified', HYPOTHETICAL_MODEL: 'Hypothetical'
+    };
+    PATHS.forEach(function(p, idx) {
+      var costTxt = (p.cost === null || p.cost === undefined) ? 'N/A' : Number(p.cost).toFixed(1);
+      var ok = (p.status === 'GOAL_REACHED_MODEL');
+      var item = document.createElement('div');
+      item.className = 'path-item';
+      item.style.cssText =
+        'cursor:pointer; padding:7px 8px; margin-bottom:5px; border-radius:6px;' +
+        'background:#21262d; border-left:4px solid ' + (ok ? '#4ade80' : (['UNRESOLVED_MODEL', 'HYPOTHETICAL_MODEL'].includes(p.status) ? '#fbbf24' : '#f87171')) + ';';
+      item.onclick = function() { highlightPath(idx); };
+      item.innerHTML =
+        '<div style="font-weight:600;">' + p.name + '</div>' +
+        '<div style="font-size:11px; color:#8b949e;">Cost ' + costTxt +
+        ' &middot; ' + (statusLabels[p.status] || p.status) + '</div>';
+      container.appendChild(item);
+    });
+  }
+
+  // Wait for the network, then populate the panel.
+  (function initPanel() {
+    var tries = 0;
+    var timer = setInterval(function() {
+      tries++;
+      if (typeof network !== 'undefined') {
+        clearInterval(timer);
+        captureOriginals();
+        buildPathList();
+        // Fit the original layout on startup.
+        setTimeout(fitAll, 250);
+      } else if (tries > 100) {
+        clearInterval(timer);
+      }
+    }, 100);
+  })();
+</script>

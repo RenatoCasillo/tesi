@@ -1,0 +1,381 @@
+{
+  "metadata": {
+    "revision": "original_base_minimal_corrections",
+    "lab_status": "NOT_EXECUTED",
+    "interpretation": "Conditional conceptual graph; not one measured Windows configuration",
+    "legacy_ids_retained": 47
+  },
+  "representative_paths": [
+    {
+      "name": "PATH 2 · Public-facing exploit -> BYOVD Gigabyte -> EDR termination",
+      "id": "PATH2",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3g_implementation_supported": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "admin",
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true,
+        "signature_admission_passed": true
+      },
+      "nodes": [
+        "S0",
+        "A0b",
+        "N0_ADMIN",
+        "N1d",
+        "F_DSE",
+        "N2",
+        "N3g",
+        "G1"
+      ],
+      "valid": true,
+      "cost": 5.7,
+      "status": "GOAL_REACHED_MODEL"
+    },
+    {
+      "name": "PATH 7 · [BLOCKED] Known BYOVD -> Enforced WDAC policy",
+      "id": "PATH7",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "initial_privilege": "admin",
+        "matching_enforced_driver_policy": true,
+        "selected_driver_loading_allowed": false
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0_ADMIN",
+        "N1a",
+        "F_WDAC"
+      ],
+      "valid": true,
+      "cost": 7.0,
+      "status": "BLOCKED_MODEL"
+    },
+    {
+      "name": "PATH 6 · [BLOCKED] Physical DMA -> IOMMU",
+      "id": "PATH6",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "initial_privilege": "user",
+        "physical_access_available": true,
+        "selected_dma_access_allowed": false
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0",
+        "N1n",
+        "F_IOMMU"
+      ],
+      "valid": true,
+      "cost": 8.2,
+      "status": "BLOCKED_MODEL"
+    },
+    {
+      "name": "PATH 1 · Phishing -> BYOVD Dell -> ETW patch -> EDR Blinded",
+      "id": "PATH1",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3c_implementation_supported": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "admin",
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true,
+        "signature_admission_passed": true
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0_ADMIN",
+        "N1b",
+        "F_DSE",
+        "N2",
+        "N3c",
+        "G1"
+      ],
+      "valid": true,
+      "cost": 8.9,
+      "status": "GOAL_REACHED_MODEL"
+    },
+    {
+      "name": "PATH 3 · Stolen credentials -> Pre-existing OEM driver -> ETW patch",
+      "id": "PATH3",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3c_implementation_supported": true,
+        "component_device_accessible": true,
+        "component_primitive_supported": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "user",
+        "preloaded_component_available": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true
+      },
+      "nodes": [
+        "S0",
+        "A0c",
+        "N0",
+        "N1i",
+        "N2",
+        "N3c",
+        "G1"
+      ],
+      "valid": true,
+      "cost": 9.7,
+      "status": "UNRESOLVED_MODEL"
+    },
+    {
+      "name": "PATH 10 · EDR Blinded -> Ransomware / Impact",
+      "id": "PATH10",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3c_implementation_supported": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "admin",
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true,
+        "signature_admission_passed": true,
+        "subsequent_impact_action_available": true
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0_ADMIN",
+        "N1b",
+        "F_DSE",
+        "N2",
+        "N3c",
+        "G1",
+        "G4"
+      ],
+      "valid": true,
+      "cost": 9.9,
+      "status": "GOAL_REACHED_MODEL"
+    },
+    {
+      "name": "PATH 5 · [BLOCKED] SSDT hooking -> PatchGuard interruption",
+      "id": "PATH5",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3b_implementation_supported": true,
+        "initial_privilege": "admin",
+        "patchguard_blocks_selected_modification": true,
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "signature_admission_passed": true
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0_ADMIN",
+        "N1a",
+        "F_DSE",
+        "N2",
+        "N3b",
+        "F_PG"
+      ],
+      "valid": true,
+      "cost": 10.1,
+      "status": "BLOCKED_MODEL"
+    },
+    {
+      "name": "PATH 4 · Phishing -> Secure Boot bootkit -> Persistence",
+      "id": "PATH4",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3h_implementation_supported": true,
+        "compatible_bootkit_payload_available": true,
+        "initial_privilege": "admin",
+        "persistence_payload_and_boot_conditions_met": true,
+        "secure_boot_bypass_supported": true,
+        "selected_kernel_operation_allowed": true
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0_ADMIN",
+        "N1l",
+        "N2",
+        "N3h",
+        "G3"
+      ],
+      "valid": true,
+      "cost": 11.3,
+      "status": "HYPOTHETICAL_MODEL"
+    },
+    {
+      "name": "PATH 8 · Token escalation -> BYOVD MSI -> Callback removal",
+      "id": "PATH8",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3d_implementation_supported": true,
+        "debug_privilege_and_token_access": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "admin",
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true,
+        "signature_admission_passed": true
+      },
+      "nodes": [
+        "S0",
+        "A0a",
+        "N0_ADMIN",
+        "T1a",
+        "N0_SYSTEM",
+        "N1a",
+        "F_DSE",
+        "N2",
+        "N3d",
+        "G1"
+      ],
+      "valid": true,
+      "cost": 12.8,
+      "status": "GOAL_REACHED_MODEL"
+    },
+    {
+      "name": "PATH 9 · Supply chain -> PrintNightmare -> BYOVD -> Credentials -> Impact",
+      "id": "PATH9",
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3j_implementation_supported": true,
+        "initial_privilege": "user",
+        "print_spooler_vulnerability_and_prerequisites": true,
+        "selected_credential_memory_accessible": true,
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "signature_admission_passed": true,
+        "subsequent_impact_action_available": true
+      },
+      "nodes": [
+        "S0",
+        "A0d",
+        "N0",
+        "N1j",
+        "N0_SYSTEM",
+        "N1b",
+        "F_DSE",
+        "N2",
+        "N3j",
+        "G2",
+        "G4"
+      ],
+      "valid": true,
+      "cost": 15.2,
+      "status": "GOAL_REACHED_MODEL"
+    }
+  ],
+  "minimum_supported_paths": [
+    {
+      "name": "MINIMUM · EDR Blinded",
+      "nodes": [
+        "S0",
+        "A0b",
+        "N0_ADMIN",
+        "N1b",
+        "F_DSE",
+        "N2",
+        "N3c",
+        "G1"
+      ],
+      "cost": 5.1,
+      "status": "GOAL_REACHED_MODEL",
+      "valid": true,
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3c_implementation_supported": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "admin",
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true,
+        "signature_admission_passed": true
+      }
+    },
+    {
+      "name": "MINIMUM · Credential Theft",
+      "nodes": [
+        "S0",
+        "A0b",
+        "N0_ADMIN",
+        "N1b",
+        "F_DSE",
+        "N2",
+        "N3j",
+        "G2"
+      ],
+      "cost": 5.7,
+      "status": "GOAL_REACHED_MODEL",
+      "valid": true,
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3j_implementation_supported": true,
+        "initial_privilege": "admin",
+        "selected_credential_memory_accessible": true,
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "signature_admission_passed": true
+      }
+    },
+    {
+      "name": "MINIMUM · Persistence",
+      "nodes": [
+        "S0",
+        "A0b",
+        "N0_ADMIN",
+        "N1m",
+        "N2",
+        "N3h",
+        "G3"
+      ],
+      "cost": 5.2,
+      "status": "HYPOTHETICAL_MODEL",
+      "valid": true,
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3h_implementation_supported": true,
+        "hypothetical_hypervisor_exploit_available": true,
+        "initial_privilege": "admin",
+        "persistence_payload_and_boot_conditions_met": true,
+        "selected_kernel_operation_allowed": true
+      }
+    },
+    {
+      "name": "MINIMUM · Ransomware / Impact",
+      "nodes": [
+        "S0",
+        "A0b",
+        "N0_ADMIN",
+        "N1b",
+        "F_DSE",
+        "N2",
+        "N3c",
+        "G1",
+        "G4"
+      ],
+      "cost": 6.1,
+      "status": "GOAL_REACHED_MODEL",
+      "valid": true,
+      "lab_status": "NOT_EXECUTED",
+      "assumptions": {
+        "N3c_implementation_supported": true,
+        "edr_blocks_selected_action": false,
+        "initial_privilege": "admin",
+        "selected_driver_loading_allowed": true,
+        "selected_kernel_operation_allowed": true,
+        "selected_telemetry_effect_observed_in_model": true,
+        "signature_admission_passed": true,
+        "subsequent_impact_action_available": true
+      }
+    }
+  ],
+  "counts_include_hypothetical_branches": true,
+  "feasible_conditional_paths": {
+    "G1": 1468,
+    "G4": 2044
+  }
+}

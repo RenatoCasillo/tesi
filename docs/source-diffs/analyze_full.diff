@@ -1,0 +1,345 @@
+--- original/analyze_full.py
++++ corrected/analyze_full.py
+@@ -1,137 +1,121 @@
+-"""analyze_full.py — Analisi dell'Attack Graph.
+-
+-Carica il grafo serializzato da :mod:`build_full_graph` e produce:
+-
+-    1. La valutazione di 10 percorsi rappresentativi (costo + esito),
+-       ORDINATI dal costo minore (piu' efficiente) al maggiore, come richiesto.
+-    2. I percorsi ottimi (Dijkstra) verso i quattro obiettivi.
+-    3. Il conteggio totale dei percorsi semplici verso G1 e G4.
+-    4. ``output/paths.json`` — i percorsi in formato strutturato (riusciti per
+-       costo crescente, poi falliti per costo crescente), consumati da
+-       ``interactive_full.py`` per il pannello di evidenziazione dell'HTML.
+-
+-"""
++"""Evaluate the ten original representative paths and the four original objectives.
++Separate conditional model predictions from laboratory execution.
++Write output/paths.json and output/analysis_report.json."""
+ 
+ from __future__ import annotations
+ 
+ import json
++import re
+ from pathlib import Path
+ 
+ import networkx as nx
+-
+-# ---------------------------------------------------------------------------
+-# Percorsi di input/output (relativi a questo file).
+-# ---------------------------------------------------------------------------
++from build_full_graph import inspect_path, best_path, count_valid_paths, validate_graph
++
++# Input and output paths are relative to this script.
+ PROJECT_ROOT = Path(__file__).resolve().parent
+ OUTPUT_DIR = PROJECT_ROOT / "output"
+ JSON_PATH = OUTPUT_DIR / "full_graph_data.json"
+ PATHS_JSON_PATH = OUTPUT_DIR / "paths.json"
+ 
+-# Insieme degli id dei nodi obiettivo (un percorso e' "riuscito" se vi termina).
++# Original objective IDs.
+ GOAL_IDS = ("G1", "G2", "G3", "G4")
+-#G1 (Accecare l'EDR), G2 (Rubare le password), G3 (Installare una backdoor per tornare) e G4 (Lanciare il Ransomware)
+-
+-# ---------------------------------------------------------------------------
+-# Percorsi rappresentativi (scenari narrati nel Capitolo 4).
+-# Ogni voce: nome descrittivo -> sequenza di id dei nodi attraversati.
+-# ---------------------------------------------------------------------------
++# G1: EDR visibility loss; G2: credentials; G3: persistence; G4: impact.
++
++# The ten original Chapter 4 representative paths.
+ REPRESENTATIVE_PATHS: dict[str, list[str]] = {
+-    "PATH 1 · Phishing -> BYOVD Dell (CVSS 8.8) -> ETW patch -> EDR Blinded":
+-        ["S0", "A0a", "N0", "N1b", "F_DSE", "N2", "N3c", "G1"],
+-    "PATH 2 · Exploit pubblico -> BYOVD Gigabyte (CVSS 8.8) -> Kill diretto EDR":
+-        ["S0", "A0b", "N0", "N1d", "F_DSE", "N2", "N3g", "G1"],
+-    "PATH 3 · Credenziali rubate -> Driver OEM presente -> ETW + Credential Dump":
+-        ["S0", "A0c", "N0", "N1i", "F_DSE", "N2", "N3c", "G1"],
+-    "PATH 4 · Phishing -> Bootkit Secure Boot -> Persistenza totale":
+-        ["S0", "A0a", "N0", "N1l", "N2", "N3h", "G3"],
+-    "PATH 5 · [FAIL] SSDT Hooking -> PatchGuard BSOD":
+-        ["S0", "A0a", "N0", "N1a", "F_DSE", "N2", "N3b", "F_PG"],
+-    "PATH 6 · [FAIL] DMA fisico -> IOMMU blocca":
++    "PATH 1 · Phishing -> BYOVD Dell -> ETW patch -> EDR Blinded":
++        ["S0", "A0a", "N0_ADMIN", "N1b", "F_DSE", "N2", "N3c", "G1"],
++    "PATH 2 · Public-facing exploit -> BYOVD Gigabyte -> EDR termination":
++        ["S0", "A0b", "N0_ADMIN", "N1d", "F_DSE", "N2", "N3g", "G1"],
++    "PATH 3 · Stolen credentials -> Pre-existing OEM driver -> ETW patch":
++        ["S0", "A0c", "N0", "N1i", "N2", "N3c", "G1"],
++    "PATH 4 · Phishing -> Secure Boot bootkit -> Persistence":
++        ["S0", "A0a", "N0_ADMIN", "N1l", "N2", "N3h", "G3"],
++    "PATH 5 · [BLOCKED] SSDT hooking -> PatchGuard interruption":
++        ["S0", "A0a", "N0_ADMIN", "N1a", "F_DSE", "N2", "N3b", "F_PG"],
++    "PATH 6 · [BLOCKED] Physical DMA -> IOMMU":
+         ["S0", "A0a", "N0", "N1n", "F_IOMMU"],
+-    "PATH 7 · [FAIL] BYOVD noto -> WDAC blocklist MS":
+-        ["S0", "A0a", "N0", "N1a", "F_WDAC"],
+-    "PATH 8 · Token Escalation -> BYOVD MSI -> Callback removal -> EDR Blinded":
+-        ["S0", "A0a", "N0", "T1a", "N0", "N1a", "F_DSE", "N2", "N3d", "G1"],
+-    "PATH 9 · Supply chain -> PrintNightmare -> Credential dump -> Ransomware":
+-        ["S0", "A0d", "N0", "N1j", "N2", "N3j", "G2", "G4"],
+-    "PATH 10 · EDR Blinded -> Ransomware (concatenato)":
+-        ["S0", "A0a", "N0", "N1b", "F_DSE", "N2", "N3c", "G1", "G4"],
++    "PATH 7 · [BLOCKED] Known BYOVD -> Enforced WDAC policy":
++        ["S0", "A0a", "N0_ADMIN", "N1a", "F_WDAC"],
++    "PATH 8 · Token escalation -> BYOVD MSI -> Callback removal":
++        ["S0", "A0a", "N0_ADMIN", "T1a", "N0_SYSTEM", "N1a", "F_DSE", "N2", "N3d", "G1"],
++    "PATH 9 · Supply chain -> PrintNightmare -> BYOVD -> Credentials -> Impact":
++        ["S0", "A0d", "N0", "N1j", "N0_SYSTEM", "N1b", "F_DSE", "N2", "N3j", "G2", "G4"],
++    "PATH 10 · EDR Blinded -> Ransomware / Impact":
++        ["S0", "A0a", "N0_ADMIN", "N1b", "F_DSE", "N2", "N3c", "G1", "G4"],
+ }
+ 
+ 
+ def load_graph(path: Path) -> nx.DiGraph:
+-    """Ricostruisce il grafo dal JSON prodotto da :mod:`build_full_graph`."""
++    """Reconstruct the graph and its conditions from the builder JSON."""
+     with open(path, encoding="utf-8") as fh:
+         data = json.load(fh)
+ 
+     graph = nx.DiGraph()
++    graph.graph.update(data.get("metadata", {}))
+     for node_id, attrs in data["nodes"].items():
+         graph.add_node(node_id, **attrs)
+     for edge in data["edges"]:
+-        graph.add_edge(
+-            edge["from"], edge["to"],
+-            weight=edge["weight"], source=edge.get("source", ""),
+-        )
++        graph.add_edge(edge["from"], edge["to"],
++                       **{k: v for k, v in edge.items() if k not in {"from", "to"}})
++    validate_graph(graph)
+     return graph
+ 
+ 
+ def path_is_valid(graph: nx.DiGraph, path: list[str]) -> bool:
+-    """True se ogni coppia consecutiva del percorso e' un arco esistente."""
+-    return all(graph.has_edge(path[i], path[i + 1]) for i in range(len(path) - 1))
++    """Validate the sequence, capabilities and non-conflicting conditions."""
++    return inspect_path(graph, path) is not None
+ 
+ 
+ def path_cost(graph: nx.DiGraph, path: list[str]) -> float:
+-    """Somma dei pesi degli archi lungo il percorso (costo totale)."""
+-    return sum(graph[path[i]][path[i + 1]]["weight"] for i in range(len(path) - 1))
++    """Sum the original heuristic weights of a valid path."""
++    if not path_is_valid(graph, path):
++        raise ValueError("Invalid path")
++    return round(sum(graph[u][v]["weight"] for u, v in zip(path, path[1:])), 1)
+ 
+ 
+ def path_status(graph: nx.DiGraph, path: list[str]) -> str:
+-    """Determina l'esito del percorso.
+-
+-    "FALLIMENTARE" se attraversa un gate difensivo (kind == "fail") senza
+-    terminare in un nodo obiettivo; altrimenti "RIUSCITO".
+-    """
+-    has_fail = any(graph.nodes[n].get("kind") == "fail" for n in path)
+-    if has_fail and path[-1] not in GOAL_IDS:
+-        return "FALLIMENTARE"
+-    return "RIUSCITO"
++    """Report a model outcome separately from laboratory execution."""
++    if not path_is_valid(graph, path):
++        return "INVALID_PATH"
++    if graph.nodes[path[-1]].get("kind") == "fail":
++        return "BLOCKED_MODEL"
++    if path[-1] not in GOAL_IDS:
++        return "INCOMPLETE_MODEL"
++    if any(graph.nodes[n].get("scope") == "needs_specification" for n in path):
++        return "UNRESOLVED_MODEL"
++    if any(graph.nodes[n].get("scope") == "hypothetical" for n in path):
++        return "HYPOTHETICAL_MODEL"
++    return "GOAL_REACHED_MODEL"
+ 
+ 
+ def evaluate_paths(graph: nx.DiGraph) -> list[dict]:
+-    """Valuta i percorsi rappresentativi e li ordina per costo crescente.
+-
+-    Restituisce una lista di dizionari con nome, sequenza di nodi, costo,
+-    esito e validita', ordinata dal costo minore al maggiore.
+-    """
++    """Evaluate the ten original representative paths and sort by heuristic cost."""
+     evaluated: list[dict] = []
+     for name, path in REPRESENTATIVE_PATHS.items():
+         valid = path_is_valid(graph, path)
+         record = {
+             "name": name,
++            "id": "PATH" + re.search(r"PATH (\d+)", name).group(1),
++            "lab_status": "NOT_EXECUTED",
++            "assumptions": dict(inspect_path(graph, path)[4]) if valid else {},
+             "nodes": path,
+             "valid": valid,
+             "cost": path_cost(graph, path) if valid else None,
+-            "status": path_status(graph, path) if valid else "ARCO MANCANTE",
++            "status": path_status(graph, path) if valid else "INVALID_PATH",
+         }
+         evaluated.append(record)
+ 
+-    # Ordinamento dal costo minore (piu' efficiente) al maggiore.
+-    # I percorsi non validi (costo None) vengono collocati in fondo.
++    # Sort by cost, placing invalid paths last.
+     evaluated.sort(key=lambda r: (r["cost"] is None, r["cost"] if r["cost"] is not None else 0.0))
+     return evaluated
+ 
+ 
+ def order_paths(paths: list[dict]) -> list[dict]:
+-    """Ordina i percorsi per la presentazione nella lista interattiva.
+-
+-    Criterio richiesto: PRIMA tutti i percorsi riusciti (``RIUSCITO``) in ordine
+-    di costo crescente, POI tutti i percorsi falliti (``FALLIMENTARE``) anch'essi
+-    in ordine di costo crescente. I percorsi non validi (costo assente) vanno in
+-    fondo. La chiave ordina per (esito-fallito, esito-invalido, costo).
+-    """
++    """Show conditional goal paths before blocked outcomes, then sort by cost."""
+     def sort_key(record: dict) -> tuple:
+         cost = record.get("cost")
+-        is_fail = record.get("status") == "FALLIMENTARE"
++        is_fail = record.get("status") == "BLOCKED_MODEL"
+         is_invalid = cost is None
+         return (is_fail, is_invalid, cost if cost is not None else 0.0)
+ 
+@@ -139,104 +123,79 @@
+ 
+ 
+ def print_evaluated_paths(graph: nx.DiGraph, evaluated: list[dict]) -> None:
+-    """Stampa a schermo i percorsi valutati (gia' ordinati per costo)."""
+-    print("PERCORSI RAPPRESENTATIVI (ordinati dal costo minore al maggiore)")
++    """Print evaluated paths in increasing cost order."""
++    print("REPRESENTATIVE PATHS (in increasing heuristic cost order)")
+     for record in evaluated:
+         if not record["valid"]:
+-            print(f"\n{record['name']}: ARCO MANCANTE")
++            print(f"\n{record['name']}: INVALID_PATH")
+             continue
+ 
+         cost = record["cost"]
+         status = record["status"]
+         print(f"\n{'=' * 70}")
+         print(f"  {record['name']}")
+-        print(f"  Costo: {cost:.1f} | {status}")
++        print(f"  Heuristic cost: {cost:.1f} | {status}")
+         print(f"{'=' * 70}")
+         for node_id in record["nodes"]:
+             label = graph.nodes[node_id]["label"].replace("\n", " ")
+             cvss = graph.nodes[node_id].get("cvss", "")
+-            tag = f"  [CVSS {cvss}]" if cvss else ""
++            tag = f"  [legacy score input {cvss}]" if cvss else ""
+             print(f"  -> {label}{tag}")
+ 
+ 
+ def print_optimal_paths(graph: nx.DiGraph) -> list[dict]:
+-    """Calcola e stampa i percorsi ottimi (Dijkstra) verso i quattro obiettivi.
+-
+-    Restituisce la lista dei percorsi ottimi in formato strutturato.
+-    """
+-    goals = [
+-        ("G1", "EDR Blinded"),
+-        ("G2", "Credential Theft"),
+-        ("G3", "Persistenza"),
+-        ("G4", "Ransomware"),
+-    ]
+-    optimal: list[dict] = []
+-    for goal_id, goal_name in goals:
+-        best = nx.dijkstra_path(graph, "S0", goal_id, weight="weight")
+-        cost = nx.dijkstra_path_length(graph, "S0", goal_id, weight="weight")
+-        print(f"\n{'*' * 70}")
+-        print(f"  PERCORSO OTTIMO -> {goal_name} (costo {cost:.1f})")
+-        print(f"{'*' * 70}")
+-        for node_id in best:
+-            print(f"  -> {graph.nodes[node_id]['label'].replace(chr(10), ' ')}")
+-        optimal.append({
+-            "name": f"OTTIMO · {goal_name}",
+-            "nodes": best,
+-            "cost": round(cost, 1),
+-            "status": "RIUSCITO",
+-            "valid": True,
+-        })
++    """Run Dijkstra on feasible states; keep all four original objectives."""
++    optimal = []
++    for goal_id, goal_name in [("G1", "EDR Blinded"), ("G2", "Credential Theft"),
++                               ("G3", "Persistence"), ("G4", "Ransomware / Impact")]:
++        path, cost = best_path(graph, goal_id)
++        if path is None:
++            path, cost = best_path(graph, goal_id, include_hypothetical=True)
++            if path is None:
++                print(f"Minimum path -> {goal_name}: NO_FEASIBLE_CONDITIONAL_PATH")
++                continue
++        print(f"Minimum conditional path -> {goal_name}, heuristic cost={cost:.1f}, {path_status(graph, path)}")
++        print(" -> ".join(path))
++        optimal.append({"name": f"MINIMUM · {goal_name}", "nodes": path, "cost": cost,
++                        "status": path_status(graph, path), "valid": True,
++                        "lab_status": "NOT_EXECUTED", "assumptions": dict(inspect_path(graph, path)[4])})
+     return optimal
+ 
+ 
+-# ---------------------------------------------------------------------------
+-# Esportazione dei percorsi in JSON strutturato (per il pannello dell'HTML).
+-#
+-# Nota (transizione): la generazione delle query Cypher di evidenziazione su
+-# file (``path_highlights.cypher``) e' stata rimossa. L'evidenziazione su Neo4j
+-# avviene ora tramite la relazione ``[:BEST_PATH]`` marcata da
+-# ``build_full_graph.py`` direttamente nel database.
+-# ---------------------------------------------------------------------------
++# Export paths for the HTML panel; Neo4j highlighting uses BEST_PATH.
+ def export_paths_json(paths: list[dict], json_path: Path) -> None:
+-    """Salva i percorsi in JSON per un'interfaccia interattiva di evidenziazione."""
++    """Keep the original list schema and add explicit outcome assumptions."""
+     json_path.parent.mkdir(parents=True, exist_ok=True)
+-    payload = [
+-        {
+-            "name": record["name"],
+-            "nodes": record["nodes"],
+-            "cost": record["cost"],
+-            "status": record["status"],
+-        }
+-        for record in paths
+-        if record.get("valid", False)
+-    ]
+     with open(json_path, "w", encoding="utf-8") as fh:
+-        json.dump(payload, fh, indent=2, ensure_ascii=False)
++        json.dump([record for record in paths if record.get("valid", False)], fh, indent=2, ensure_ascii=False)
+ 
+ 
+ def main() -> None:
+-    """Esegue l'analisi completa e genera il JSON dei percorsi per l'HTML."""
++    """Run the original three-script pipeline stage."""
+     graph = load_graph(JSON_PATH)
+ 
+-    # 1) Percorsi rappresentativi, ordinati per costo crescente.
++    # Evaluate representative paths in increasing cost order.
+     evaluated = evaluate_paths(graph)
+     print_evaluated_paths(graph, evaluated)
+ 
+-    # 2) Percorsi ottimi verso i quattro obiettivi.
++    # Compute conditional minimum paths to the four objectives.
+     optimal = print_optimal_paths(graph)
+ 
+-    # 3) Conteggio totale dei percorsi semplici (identico all'originale).
+-    paths_g1 = list(nx.all_simple_paths(graph, "S0", "G1", cutoff=12))
+-    paths_g4 = list(nx.all_simple_paths(graph, "S0", "G4", cutoff=14))
+-    print(f"\nTotale percorsi Entry->G1: {len(paths_g1)}")
+-    print(f"Totale percorsi Entry->G4: {len(paths_g4)}")
+-
+-    # 4) JSON dei percorsi per il pannello dell'HTML interattivo.
+-    #    Ordine finale della lista: PRIMA i percorsi riusciti (per costo
+-    #    crescente), POI quelli falliti (anch'essi per costo crescente).
++    # Count feasible conditional simple paths; totals are not laboratory observations.
++    paths_g1 = count_valid_paths(graph, "G1")
++    paths_g4 = count_valid_paths(graph, "G4")
++    print(f"\nFeasible conditional paths Entry->G1: {paths_g1}")
++    print(f"Feasible conditional paths Entry->G4: {paths_g4}")
++
++    # Export the panel path list, with blocked outcomes after goal paths.
+     all_paths = order_paths(evaluated + optimal)
+     export_paths_json(all_paths, PATHS_JSON_PATH)
+-    print(f"\nPercorsi (JSON interattivo): {PATHS_JSON_PATH}")
++    print(f"Paths (interactive JSON): {PATHS_JSON_PATH}")
++    print("Laboratory status: NOT_EXECUTED")
++    report = {"metadata": dict(graph.graph), "representative_paths": evaluated,
++              "minimum_supported_paths": optimal, "counts_include_hypothetical_branches": True,
++              "feasible_conditional_paths": {"G1": paths_g1, "G4": paths_g4}}
++    (OUTPUT_DIR / "analysis_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+ 
+ 
+ if __name__ == "__main__":

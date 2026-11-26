@@ -1,0 +1,142 @@
+REPRESENTATIVE PATHS (in increasing heuristic cost order)
+
+======================================================================
+  PATH 2 · Public-facing exploit -> BYOVD Gigabyte -> EDR termination
+  Heuristic cost: 5.7 | GOAL_REACHED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Exploit Public-Facing Application [T1190] CVE-2021-44228  [legacy score input 9.8]
+  -> Elevated administrator (User-mode code)
+  -> BYOVD CVE-2018-19320 Gigabyte gdrv.sys  [legacy score input 8.8]
+  -> GATE: DSE Driver Signature Enforcement
+  -> Kernel access capability (See path requirements)
+  -> Direct EDR Kill from Kernel [T1562.001]
+  -> EDR Blinded [MAIN GOAL]
+
+======================================================================
+  PATH 7 · [BLOCKED] Known BYOVD -> Enforced WDAC policy
+  Heuristic cost: 7.0 | BLOCKED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Elevated administrator (User-mode code)
+  -> BYOVD CVE-2019-16098 MSI RTCore64.sys  [legacy score input 7.8]
+  -> GATE: WDAC/Blocklist MS Driver vulnerability blocklist
+
+======================================================================
+  PATH 6 · [BLOCKED] Physical DMA -> IOMMU
+  Heuristic cost: 8.2 | BLOCKED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Standard-user foothold (Ring 3)
+  -> Physical DMA Attack Thunderbolt/PCIe  [legacy score input 6.8]
+  -> GATE: IOMMU Kernel DMA Protection
+
+======================================================================
+  PATH 1 · Phishing -> BYOVD Dell -> ETW patch -> EDR Blinded
+  Heuristic cost: 8.9 | GOAL_REACHED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Elevated administrator (User-mode code)
+  -> BYOVD CVE-2021-21551 Dell DBUtil_2_3.sys  [legacy score input 8.8]
+  -> GATE: DSE Driver Signature Enforcement
+  -> Kernel access capability (See path requirements)
+  -> ETW Patching [T1562.006]
+  -> EDR Blinded [MAIN GOAL]
+
+======================================================================
+  PATH 3 · Stolen credentials -> Pre-existing OEM driver -> ETW patch
+  Heuristic cost: 9.7 | UNRESOLVED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Stolen Credentials [T1078]
+  -> Standard-user foothold (Ring 3)
+  -> Pre-existing OEM Driver (anti-cheat/HW utility)  [legacy score input 7.0]
+  -> Kernel access capability (See path requirements)
+  -> ETW Patching [T1562.006]
+  -> EDR Blinded [MAIN GOAL]
+
+======================================================================
+  PATH 10 · EDR Blinded -> Ransomware / Impact
+  Heuristic cost: 9.9 | GOAL_REACHED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Elevated administrator (User-mode code)
+  -> BYOVD CVE-2021-21551 Dell DBUtil_2_3.sys  [legacy score input 8.8]
+  -> GATE: DSE Driver Signature Enforcement
+  -> Kernel access capability (See path requirements)
+  -> ETW Patching [T1562.006]
+  -> EDR Blinded [MAIN GOAL]
+  -> Ransomware / Impact [GOAL]
+
+======================================================================
+  PATH 5 · [BLOCKED] SSDT hooking -> PatchGuard interruption
+  Heuristic cost: 10.1 | BLOCKED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Elevated administrator (User-mode code)
+  -> BYOVD CVE-2019-16098 MSI RTCore64.sys  [legacy score input 7.8]
+  -> GATE: DSE Driver Signature Enforcement
+  -> Kernel access capability (See path requirements)
+  -> SSDT Hooking [T1014]
+  -> GATE: PatchGuard Kernel Patch Protection → BSOD
+
+======================================================================
+  PATH 4 · Phishing -> Secure Boot bootkit -> Persistence
+  Heuristic cost: 11.3 | HYPOTHETICAL_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Elevated administrator (User-mode code)
+  -> Bootkit CVE-2023-24932 Secure Boot Bypass  [legacy score input 6.7]
+  -> Kernel access capability (See path requirements)
+  -> Rootkit Persistence [T1547.006]
+  -> Total Persistence [GOAL]
+
+======================================================================
+  PATH 8 · Token escalation -> BYOVD MSI -> Callback removal
+  Heuristic cost: 12.8 | GOAL_REACHED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Phishing/Spear-phishing [T1566]
+  -> Elevated administrator (User-mode code)
+  -> Token Impersonation [T1134] SeDebugPrivilege
+  -> SYSTEM account (User-mode code)
+  -> BYOVD CVE-2019-16098 MSI RTCore64.sys  [legacy score input 7.8]
+  -> GATE: DSE Driver Signature Enforcement
+  -> Kernel access capability (See path requirements)
+  -> EDR Kernel Callbacks Removal [T1562.001]
+  -> EDR Blinded [MAIN GOAL]
+
+======================================================================
+  PATH 9 · Supply chain -> PrintNightmare -> BYOVD -> Credentials -> Impact
+  Heuristic cost: 15.2 | GOAL_REACHED_MODEL
+======================================================================
+  -> EXTERNAL (Outside Attacker)
+  -> Supply Chain Compromise [T1195]
+  -> Standard-user foothold (Ring 3)
+  -> PrintNightmare CVE-2021-34527 → SYSTEM  [legacy score input 8.8]
+  -> SYSTEM account (User-mode code)
+  -> BYOVD CVE-2021-21551 Dell DBUtil_2_3.sys  [legacy score input 8.8]
+  -> GATE: DSE Driver Signature Enforcement
+  -> Kernel access capability (See path requirements)
+  -> Kernel Credential Dump [T1003.001] LSASS
+  -> Credential Theft [GOAL]
+  -> Ransomware / Impact [GOAL]
+Minimum conditional path -> EDR Blinded, heuristic cost=5.1, GOAL_REACHED_MODEL
+S0 -> A0b -> N0_ADMIN -> N1b -> F_DSE -> N2 -> N3c -> G1
+Minimum conditional path -> Credential Theft, heuristic cost=5.7, GOAL_REACHED_MODEL
+S0 -> A0b -> N0_ADMIN -> N1b -> F_DSE -> N2 -> N3j -> G2
+Minimum conditional path -> Persistence, heuristic cost=5.2, HYPOTHETICAL_MODEL
+S0 -> A0b -> N0_ADMIN -> N1m -> N2 -> N3h -> G3
+Minimum conditional path -> Ransomware / Impact, heuristic cost=6.1, GOAL_REACHED_MODEL
+S0 -> A0b -> N0_ADMIN -> N1b -> F_DSE -> N2 -> N3c -> G1 -> G4
+
+Feasible conditional paths Entry->G1: 1468
+Feasible conditional paths Entry->G4: 2044
+Paths (interactive JSON): /Users/g.casillo/Downloads/Chapter4_Original_Base_Corrected/output/paths.json
+Laboratory status: NOT_EXECUTED

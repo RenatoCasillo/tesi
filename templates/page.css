@@ -1,0 +1,23 @@
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#0d1117; }
+  body { position:relative; }
+  #mynetwork { width:100% !important; height:100vh !important; border:0 !important; }
+  #mytitle { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:20;
+             margin:0; color:#e6edf3 !important; font:600 18px 'Segoe UI',Arial,sans-serif;
+             pointer-events:none; white-space:nowrap; }
+  #graph-toolbar { position:fixed; left:16px; bottom:16px; z-index:1000; display:flex; gap:8px; }
+  #graph-toolbar button { padding:8px 11px; cursor:pointer; background:#21262d; color:#e6edf3;
+                          border:1px solid #30363d; border-radius:7px; box-shadow:0 2px 8px #0008; }
+  #graph-toolbar button:hover { background:#30363d; }
+  body.clean-view #path-panel, body.clean-view #mytitle,
+  body.clean-view div.vis-navigation { display:none !important; }
+  body.clean-view #graph-toolbar button:not(:nth-child(3)) { display:none; }
+  body.clean-view #graph-toolbar { opacity:.25; }
+  body.clean-view #graph-toolbar:hover { opacity:1; }
+  body.exporting #path-panel, body.exporting #mytitle,
+  body.exporting #graph-toolbar, body.exporting div.vis-navigation { display:none !important; }
+  div.vis-network div.vis-navigation div.vis-button { filter:invert(1); opacity:.75; }
+  @media (max-width:700px) {
+    #mytitle { font-size:14px; max-width:70vw; overflow:hidden; text-overflow:ellipsis; }
+    #path-panel { top:48px !important; right:8px !important; }
+    #graph-toolbar { left:8px; bottom:8px; }
+  }

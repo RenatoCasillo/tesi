@@ -1,0 +1,1555 @@
+{
+  "metadata": {
+    "revision": "original_base_minimal_corrections",
+    "lab_status": "NOT_EXECUTED",
+    "interpretation": "Conditional conceptual graph; not one measured Windows configuration",
+    "legacy_ids_retained": 47
+  },
+  "nodes": {
+    "S0": {
+      "label": "EXTERNAL\n(Outside Attacker)",
+      "stage": 0,
+      "kind": "entry",
+      "cvss": "",
+      "note": "Malicious email. Most common APT vector.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "A0a": {
+      "label": "Phishing/Spear-phishing\n[T1566]",
+      "stage": 0,
+      "kind": "state",
+      "cvss": "",
+      "note": "Malicious email. Most common APT vector.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "A0b": {
+      "label": "Exploit Public-Facing Application\n[T1190] CVE-2021-44228",
+      "stage": 0,
+      "kind": "state",
+      "cvss": "9.8",
+      "note": "Log4Shell. RCE from Internet. CVSS 9.8 NVD.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "A0c": {
+      "label": "Stolen Credentials\n[T1078]",
+      "stage": 0,
+      "kind": "state",
+      "cvss": "",
+      "note": "Valid accounts purchased or exfiltrated.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "A0d": {
+      "label": "Supply Chain Compromise\n[T1195]",
+      "stage": 0,
+      "kind": "state",
+      "cvss": "",
+      "note": "Compromised software package/update.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N0": {
+      "label": "Standard-user foothold\n(Ring 3)",
+      "stage": 0,
+      "kind": "state",
+      "cvss": "",
+      "note": "System entry point.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "privilege": "user"
+    },
+    "T1a": {
+      "label": "Token Impersonation\n[T1134] SeDebugPrivilege",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "",
+      "note": "Token manipulation requires the relevant privileges and accessible token. No unrelated CVE score is asserted.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "T1b": {
+      "label": "Potato Attack\n[T1134.001] SeImpersonate",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.0",
+      "note": "PrintSpoofer, JuicyPotato. CVSS-equiv 7.0.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "T1c": {
+      "label": "AlwaysInstallElevated\n[T1548.002]",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.8",
+      "note": "Misconfigured policy: MSI as SYSTEM. CVSS-equiv 7.8.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "T1d": {
+      "label": "Weak Service Permissions\n[T1574.010]",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.3",
+      "note": "Service binary replacement. CVSS-equiv 7.3.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1a": {
+      "label": "BYOVD CVE-2019-16098\nMSI RTCore64.sys",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.8",
+      "note": "CVSS 7.8 NVD. Arbitrary R/W kernel mem. BlackByte ransomware.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1b": {
+      "label": "BYOVD CVE-2021-21551\nDell DBUtil_2_3.sys",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "8.8",
+      "note": "CVSS 8.8 NVD. 100M+ Dell devices. Lazarus APT 2021. CISA KEV.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1c": {
+      "label": "BYOVD CVE-2015-2291\nIntel IQVW64.sys",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.8",
+      "note": "CVSS 7.8 NVD. CISA KEV. Scattered Spider 2022-2023.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1d": {
+      "label": "BYOVD CVE-2018-19320\nGigabyte gdrv.sys",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "8.8",
+      "note": "CVSS 8.8 NVD. Physical mem R/W. RobbinHood ransomware 2019.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1e": {
+      "label": "BYOVD CVE-2022-3699\nLenovo LDD driver",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.8",
+      "note": "CVSS 7.8 NVD. CWE-787 OOB write. Metasploit module available.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1f": {
+      "label": "BYOVD CVE-2024-1853\nZemana zamguard64.sys",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.8",
+      "note": "CVSS 7.8 NVD. Terminator EDR killer, Qilin ransomware 2024.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1g": {
+      "label": "BYOVD mhyprot2.sys\nGenshin Impact anti-cheat",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.8",
+      "note": "Estimated 7.8. MS signed. No CVE: legitimate functionality abuse.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1h": {
+      "label": "BYOVD procexp.sys\nSysinternals (AuKill)",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "6.5",
+      "note": "Estimated 6.5. No CVE: legitimate MS tool. AuKill 2023.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "process_termination"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1i": {
+      "label": "Pre-existing OEM Driver\n(anti-cheat/HW utility)",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "7.0",
+      "note": "Generic preloaded OEM component retained; identify its version, device access and primitive before laboratory use. No vulnerability of a named anti-cheat is inferred.",
+      "scope": "needs_specification",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1j": {
+      "label": "PrintNightmare\nCVE-2021-34527 → SYSTEM",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "8.8",
+      "note": "CVSS 8.8 NVD. Windows Print Spooler RCE+LPE.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1k": {
+      "label": "Stolen/Compromised\nSigning Certificate",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "6.5",
+      "note": "Estimated 6.5. Malicious driver signed with stolen cert (Winnti APT).",
+      "scope": "hypothetical",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write",
+        "kernel_execution"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1l": {
+      "label": "Bootkit CVE-2023-24932\nSecure Boot Bypass",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "6.7",
+      "note": "Secure Boot bypass alone does not establish kernel execution; this branch assumes a compatible bootkit payload.",
+      "scope": "hypothetical",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write",
+        "kernel_execution"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1m": {
+      "label": "Hypervisor Exploit\nRing -1 (0-day)",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "9.0",
+      "note": "Hypothetical hypervisor branch retained for the conceptual diagram; excluded from default minima.",
+      "scope": "hypothetical",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write",
+        "kernel_execution"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "N1n": {
+      "label": "Physical DMA Attack\nThunderbolt/PCIe",
+      "stage": 1,
+      "kind": "state",
+      "cvss": "6.8",
+      "note": "Estimated 6.8. Physical access to machine required.",
+      "scope": "physical_access",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [
+        "kernel_read",
+        "kernel_write"
+      ],
+      "score_provenance": "Legacy input retained; verification pending unless separately documented"
+    },
+    "F_DSE": {
+      "label": "GATE: DSE\nDriver Signature Enforcement",
+      "stage": 1,
+      "kind": "check",
+      "cvss": "",
+      "note": "Admission check. Passing a signed driver is not disabling DSE.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "F_WDAC": {
+      "label": "GATE: WDAC/Blocklist MS\nDriver vulnerability blocklist",
+      "stage": 1,
+      "kind": "fail",
+      "cvss": "",
+      "note": "Requires a matching policy in enforcement; driver name alone does not prove a match.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "F_IOMMU": {
+      "label": "GATE: IOMMU\nKernel DMA Protection",
+      "stage": 1,
+      "kind": "fail",
+      "cvss": "",
+      "note": "Requires relevant hardware, settings and a selected DMA operation; not inferred from VBS alone.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N2": {
+      "label": "Kernel access capability\n(See path requirements)",
+      "stage": 2,
+      "kind": "state",
+      "cvss": "",
+      "note": "Read/write primitives, process termination and code execution are distinct capabilities.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "F_HVCI": {
+      "label": "GATE: HVCI\nHV-Protected Code Integrity",
+      "stage": 2,
+      "kind": "fail",
+      "cvss": "",
+      "note": "Terminal hypothesis for an operation blocked by the measured HVCI configuration.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "F_PG": {
+      "label": "GATE: PatchGuard\nKernel Patch Protection → BSOD",
+      "stage": 2,
+      "kind": "fail",
+      "cvss": "",
+      "note": "Terminal interruption hypothesized for the selected protected modification; attribution and timing require dump evidence.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3a": {
+      "label": "DKOM Process Hidden\n[T1014]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Specific effect and observability depend on the implementation, Windows build and defensive product; verify independently.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3b": {
+      "label": "SSDT Hooking\n[T1014]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Syscall interception. PatchGuard risk on monitored structures.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3c": {
+      "label": "ETW Patching\n[T1562.006]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Kernel telemetry modification is an explicit hypothesis here. A user-mode EtwEventWrite patch does not prove this transition or complete EDR blindness.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3d": {
+      "label": "EDR Kernel Callbacks Removal\n[T1562.001]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Removes PsSetLoadImageNotifyRoutine. EDR without notifications.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3e": {
+      "label": "EDR Minifilter IRP Hook\n[T1562]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "I/O interception of the EDR minifilter driver.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3f": {
+      "label": "PPL Bypass\n[T1562]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Revokes PPL protection from AV/EDR process.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3g": {
+      "label": "Direct EDR Kill from Kernel\n[T1562.001]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Specific effect and observability depend on the implementation, Windows build and defensive product; verify independently.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "requires_any_caps": [
+        "process_termination",
+        "kernel_write",
+        "kernel_execution"
+      ]
+    },
+    "N3h": {
+      "label": "Rootkit Persistence\n[T1547.006]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Malicious auto-start driver in registry.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_execution"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3i": {
+      "label": "Post-Ring0 Bootkit\n[T1542.003]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "MBR/VBR/UEFI write for pre-OS persistence.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_execution"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3j": {
+      "label": "Kernel Credential Dump\n[T1003.001] LSASS",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Specific effect and observability depend on the implementation, Windows build and defensive product; verify independently.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_read"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3k": {
+      "label": "Network Connection Hiding\n[T1070]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Removes connections from Kernel structures: invisible to netstat.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N3l": {
+      "label": "Registry Key Hiding\n[T1112]",
+      "stage": 3,
+      "kind": "state",
+      "cvss": "",
+      "note": "Hiding registry keys via Kernel HIVE structures.",
+      "scope": "conceptual",
+      "requires_caps": [
+        "kernel_write"
+      ],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "F_EDR": {
+      "label": "GATE: EDR Behavioural Detection",
+      "stage": 3,
+      "kind": "fail",
+      "cvss": "",
+      "note": "Behavioral detection before goal is reached.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "G1": {
+      "label": "EDR Blinded\n[MAIN GOAL]",
+      "stage": 4,
+      "kind": "goal",
+      "cvss": "",
+      "note": "Original objective label retained. Reaching it is a model prediction, not proof of complete loss of EDR visibility.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "G2": {
+      "label": "Credential Theft\n[GOAL]",
+      "stage": 4,
+      "kind": "goal",
+      "cvss": "",
+      "note": "NTLM hash, Kerberos tickets, cleartext credentials.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "G3": {
+      "label": "Total Persistence\n[GOAL]",
+      "stage": 4,
+      "kind": "goal",
+      "cvss": "",
+      "note": "Original objective label retained. Persistence scope must be defined; surviving reinstallation is not assumed.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "G4": {
+      "label": "Ransomware / Impact\n[GOAL]",
+      "stage": 4,
+      "kind": "goal",
+      "cvss": "",
+      "note": "Conceptual impact goal, not an executed ransomware operation or proof of absent alerts.",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": []
+    },
+    "N0_ADMIN": {
+      "cvss": "",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "label": "Elevated administrator\n(User-mode code)",
+      "stage": 1,
+      "kind": "state",
+      "note": "Account privilege is not kernel code execution.",
+      "privilege": "admin"
+    },
+    "N0_SYSTEM": {
+      "cvss": "",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "label": "SYSTEM account\n(User-mode code)",
+      "stage": 1,
+      "kind": "state",
+      "note": "Account privilege is not kernel code execution.",
+      "privilege": "system"
+    },
+    "B_DSE": {
+      "cvss": "",
+      "scope": "conceptual",
+      "requires_caps": [],
+      "provides_caps": [],
+      "pending_caps": [],
+      "label": "DSE rejection\n[BLOCKED]",
+      "stage": 1,
+      "kind": "fail",
+      "note": "Terminal signature-admission rejection."
+    }
+  },
+  "edges": [
+    {
+      "from": "S0",
+      "to": "A0a",
+      "weight": 4.0,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "S0",
+      "to": "A0b",
+      "weight": 0.2,
+      "source": "CVE-2021-44228 CVSS 9.8",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "S0",
+      "to": "A0c",
+      "weight": 3.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "S0",
+      "to": "A0d",
+      "weight": 6.0,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0a",
+      "to": "N0",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "initial_privilege": "user"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0a",
+      "to": "N0_ADMIN",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "admin"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0a",
+      "to": "N0_SYSTEM",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "system"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0b",
+      "to": "N0",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "initial_privilege": "user"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0b",
+      "to": "N0_ADMIN",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "admin"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0b",
+      "to": "N0_SYSTEM",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "system"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0c",
+      "to": "N0",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "initial_privilege": "user"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0c",
+      "to": "N0_ADMIN",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "admin"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0c",
+      "to": "N0_SYSTEM",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "system"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0d",
+      "to": "N0",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "initial_privilege": "user"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0d",
+      "to": "N0_ADMIN",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "admin"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "A0d",
+      "to": "N0_SYSTEM",
+      "weight": 0.5,
+      "source": "Declared initial-access privilege; not a demonstrated escalation",
+      "requires": {
+        "initial_privilege": "system"
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0",
+      "to": "T1b",
+      "weight": 3.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "impersonation_prerequisites_met": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0",
+      "to": "T1c",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {
+        "elevated_installer_policy_present": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0",
+      "to": "T1d",
+      "weight": 2.7,
+      "source": "Original conventional weight",
+      "requires": {
+        "weak_service_permissions_present": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0",
+      "to": "N1i",
+      "weight": 3.0,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0",
+      "to": "N1j",
+      "weight": 1.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0",
+      "to": "N1n",
+      "weight": 3.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "T1a",
+      "to": "N0_SYSTEM",
+      "weight": 0.1,
+      "source": "Privilege state retained",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "T1b",
+      "to": "N0_SYSTEM",
+      "weight": 0.1,
+      "source": "Privilege state retained",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "T1c",
+      "to": "N0_SYSTEM",
+      "weight": 0.1,
+      "source": "Privilege state retained",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "T1d",
+      "to": "N0_SYSTEM",
+      "weight": 0.1,
+      "source": "Privilege state retained",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1a",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1a",
+      "to": "F_WDAC",
+      "weight": 0.3,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_driver_loading_allowed": false,
+        "matching_enforced_driver_policy": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1b",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1c",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1c",
+      "to": "F_WDAC",
+      "weight": 0.3,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_driver_loading_allowed": false,
+        "matching_enforced_driver_policy": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1d",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1d",
+      "to": "F_WDAC",
+      "weight": 0.3,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_driver_loading_allowed": false,
+        "matching_enforced_driver_policy": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1e",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1f",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1g",
+      "to": "F_DSE",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1h",
+      "to": "F_DSE",
+      "weight": 0.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1i",
+      "to": "N2",
+      "weight": 1.0,
+      "source": "Preloaded component hypothesis",
+      "requires": {
+        "preloaded_component_available": true,
+        "component_device_accessible": true,
+        "component_primitive_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1j",
+      "to": "N0_SYSTEM",
+      "weight": 1.0,
+      "source": "Conditional SYSTEM access, not direct kernel execution",
+      "requires": {
+        "print_spooler_vulnerability_and_prerequisites": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1k",
+      "to": "N2",
+      "weight": 1.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "signing_and_kernel_payload_requirements_met": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1l",
+      "to": "N2",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "compatible_bootkit_payload_available": true,
+        "secure_boot_bypass_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1m",
+      "to": "N2",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "hypothetical_hypervisor_exploit_available": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1n",
+      "to": "F_IOMMU",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "physical_access_available": true,
+        "selected_dma_access_allowed": false
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N1n",
+      "to": "N2",
+      "weight": 3.0,
+      "source": "Conditional physical branch; not part of the VM laboratory",
+      "requires": {
+        "physical_access_available": true,
+        "selected_dma_access_allowed": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "F_DSE",
+      "to": "N2",
+      "weight": 1.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "signature_admission_passed": true,
+        "selected_driver_loading_allowed": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "F_DSE",
+      "to": "B_DSE",
+      "weight": 0.1,
+      "source": "Declared rejection outcome",
+      "requires": {
+        "signature_admission_passed": false
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "F_HVCI",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": false,
+        "hvci_blocks_selected_operation": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3a",
+      "weight": 1.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3a_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3b",
+      "weight": 1.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3b_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3c",
+      "weight": 1.2,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3c_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3d",
+      "weight": 1.8,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3d_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3e",
+      "weight": 2.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3e_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3f",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3f_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3g",
+      "weight": 1.8,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3g_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3h",
+      "weight": 2.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3h_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3i",
+      "weight": 3.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3i_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3j",
+      "weight": 1.8,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3j_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3k",
+      "weight": 2.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3k_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N2",
+      "to": "N3l",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_kernel_operation_allowed": true,
+        "N3l_implementation_supported": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3a",
+      "to": "G2",
+      "weight": 1.0,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3b",
+      "to": "F_PG",
+      "weight": 0.4,
+      "source": "Original conventional weight",
+      "requires": {
+        "patchguard_blocks_selected_modification": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3c",
+      "to": "G1",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": false,
+        "selected_telemetry_effect_observed_in_model": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3d",
+      "to": "F_EDR",
+      "weight": 0.4,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3d",
+      "to": "G1",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": false,
+        "selected_telemetry_effect_observed_in_model": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3e",
+      "to": "F_EDR",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3e",
+      "to": "G1",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": false,
+        "selected_telemetry_effect_observed_in_model": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3f",
+      "to": "G1",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": false,
+        "selected_telemetry_effect_observed_in_model": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3g",
+      "to": "G1",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "edr_blocks_selected_action": false,
+        "selected_telemetry_effect_observed_in_model": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3h",
+      "to": "G3",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "persistence_payload_and_boot_conditions_met": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3i",
+      "to": "G3",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "bootkit_persistence_conditions_met": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N3j",
+      "to": "G2",
+      "weight": 0.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "selected_credential_memory_accessible": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "G1",
+      "to": "G4",
+      "weight": 1.0,
+      "source": "Original conventional weight",
+      "requires": {
+        "subsequent_impact_action_available": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "G2",
+      "to": "G4",
+      "weight": 1.5,
+      "source": "Original conventional weight",
+      "requires": {
+        "subsequent_impact_action_available": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "T1a",
+      "weight": 2.2,
+      "source": "Legacy conventional weight; not CVE-2021-1732",
+      "requires": {
+        "debug_privilege_and_token_access": true
+      },
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1a",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1b",
+      "weight": 1.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1c",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1d",
+      "weight": 1.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1e",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1f",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1g",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1h",
+      "weight": 3.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1k",
+      "weight": 3.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1l",
+      "weight": 3.3,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_ADMIN",
+      "to": "N1m",
+      "weight": 1.0,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1a",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1b",
+      "weight": 1.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1c",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1d",
+      "weight": 1.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1e",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1f",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1g",
+      "weight": 2.2,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1h",
+      "weight": 3.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1k",
+      "weight": 3.5,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1l",
+      "weight": 3.3,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    },
+    {
+      "from": "N0_SYSTEM",
+      "to": "N1m",
+      "weight": 1.0,
+      "source": "Original conventional weight",
+      "requires": {},
+      "metric_basis": "Legacy weight retained as a declared heuristic; not time, money or probability"
+    }
+  ]
+}
